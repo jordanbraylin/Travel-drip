@@ -276,3 +276,6 @@ html body.adventure-social.signed-in-shell #eventsPanel .joy-event-theme>span{pa
 .journey-save-booking{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:15px 0}
 .journey-save-booking small{color:#726657;font-size:13px}
 @media(max-width:800px){html body.adventure-social.signed-in-shell #eventsPanel .joy-event-themes{grid-template-columns:repeat(2,minmax(0,1fr))!important}#eventsPanel .joy-event-theme img{height:140px}}
+html body.adventure-social.signed-in-shell #eventsPanel .joy-event-card{border-top-color:#b65335!important}
+html body.adventure-social.signed-in-shell #eventsPanel .joy-event-category{color:#925034!important}
+html body.adventure-social.signed-in-shell #eventsPanel .joy-event-hero .eyebrow{color:#fff2e5!important}
