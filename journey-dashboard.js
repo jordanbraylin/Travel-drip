@@ -95,7 +95,10 @@ function renderJourneyDashboard(target) {
     const button = journeyAction(title, icon, () => { journeyMode = key; renderJourneyDashboard(target); });
     button.setAttribute("aria-pressed", String(journeyMode === key)); tabs.append(button);
   }
-  workspace.append(tabs); panel.classList.toggle("journey-discover", journeyMode === "discover");
+  workspace.append(tabs);
+  const trip=state.accountData.activeTrip;
+  if(trip&&(trip.owner_user_id===state.session?.user?.id||['owner','admin','organizer'].includes(trip.myRole))){const save=document.createElement('div');save.className='journey-save-booking';save.append(journeyAction('Save existing booking details','ticket-check',()=>openTripTravelForm(trip,({trains:'train',rideshare:'ride',shuttle:'shuttle'})[journeyMode]||'flight')));const note=document.createElement('small');note.textContent='Keep your confirmation in this trip. This does not purchase travel.';save.append(note);workspace.append(save);}
+  panel.classList.toggle("journey-discover", journeyMode === "discover");
   const status = document.createElement("p"); status.className = "journey-status"; status.setAttribute("role", "status"); workspace.append(status);
   const resultsHost = target === "exploreDrops" ? "#exploreLiveResultsGrid" : target === "rideShareHub" ? "#travelLiveResults" : "#journeyTransportResults";
   if (target === "transportationPanel" && !panel.querySelector(resultsHost)) { const results = document.createElement("div"); results.id = "journeyTransportResults"; results.className = "journey-inline-results"; panel.append(results); }

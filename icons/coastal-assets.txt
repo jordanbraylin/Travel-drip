@@ -17,3 +17,9 @@ coastal-transport.jpg — https://images.unsplash.com/photo-1449965408869-eaa3f7
 License: https://unsplash.com/license
 
 Typography: Georgia / Times New Roman system serif; Arial / Helvetica system sans serif. No remote font requests.
+
+Event category illustrations, built-in ImageGen (not actual customer events):
+event-birthday.jpg — birthday cake and friends at a Mediterranean coastal dinner.
+event-wedding.jpg — ivory flowers and a couple overlooking a coastal wedding ceremony.
+event-celebration.jpg — friends celebrating at a seaside table under string lights.
+Prompt set: photorealistic editorial travel celebration, warm natural ivory/terracotta colors, landscape composition, no text or logos.

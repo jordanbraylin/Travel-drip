@@ -36,14 +36,14 @@ function tripItineraryEntries(trip, records = {}, userId = '') {
   }
   for (const row of rows('transportation_records')) {
     const d=row.details||{},type=String(row.transportation_type||'Transportation').replaceAll('_',' ');
-    add('transportation_records',row,'pickup','transport','car-front',`${row.provider_name||'Transportation'} · ${type}`,row.pickup_at,[row.pickup_location,row.dropoff_location].filter(Boolean).join(' → '),[field('Pickup',row.pickup_location),field('Drop-off',row.dropoff_location),field('Booking reference',d.confirmation_number||d.booking_reference),field('Vehicle',d.vehicle),field('Notes',d.notes)]);
+    add('transportation_records',row,'pickup','transport','car-front',`${row.provider_name||'Transportation'} · ${type}`,row.pickup_at,[row.pickup_location,row.dropoff_location].filter(Boolean).join(' → '),[field('Pickup',row.pickup_location),field('Drop-off',row.dropoff_location),field('Booking reference',d.confirmation_number||d.booking_reference),field('Service number',d.service_number),field('Arrival',d.arrival_at?joyDate(d.arrival_at):null),field('Vehicle',d.vehicle),field('Notes',d.notes)]);
   }
   for (const row of rows('cruise_bookings')) {
     const name=[row.cruise_line,row.ship_name].filter(Boolean).join(' · ')||'Cruise';
     const fields=[field('Cruise line',row.cruise_line),field('Ship',row.ship_name),field('Booking reference',row.booking_confirmation),field('Departure port',row.departure_port),field('Arrival port',row.arrival_port),field('Terminal',row.departure_terminal),field('Nights',row.number_of_nights)];
     if(row.boarding_time)add('cruise_bookings',row,'boarding','cruise','ticket',`Board cruise · ${name}`,row.boarding_time,row.departure_port,fields);
-    add('cruise_bookings',row,'sailing','cruise','ship',`Sail · ${name}`,row.sailing_date,row.departure_port,fields);
-    if(row.return_date)add('cruise_bookings',row,'return','cruise','anchor',`Cruise return · ${name}`,row.return_date,row.arrival_port,fields);
+    add('cruise_bookings',row,'sailing','cruise','ship',`Sail · ${name}`,row.metadata?.sailing_at||row.sailing_date,row.departure_port,fields);
+    if(row.return_date)add('cruise_bookings',row,'return','cruise','anchor',`Cruise return · ${name}`,row.metadata?.return_at||row.return_date,row.arrival_port,fields);
   }
   for (const row of rows('schedule_items')) {
     const d=row.details||{};
@@ -107,7 +107,7 @@ function renderTripTravelTools(workspace,trip){
   const section=document.createElement('section');section.className='trip-travel-tools';section.append(joyText('h3','Bring your plans together'));
   const actions=document.createElement('div');actions.className='trip-workspace-actions';
   const canManage=trip.owner_user_id===state.session?.user?.id||['owner','admin','organizer'].includes(trip.myRole);
-  if(canManage)actions.append(workspaceButton('Add flight, stay or ride',()=>openTripTravelForm(trip),true));
+  if(canManage)actions.append(workspaceButton('Add travel or booking details',()=>openTripTravelForm(trip),true));
   actions.append(workspaceButton('Upload travel document',()=>openTripDocumentUpload(trip)));section.append(actions);
   const documents=state.activeTripId===trip.id?(state.accountData.records?.documents||[]).filter(row=>row.trip_id===trip.id):[];
   const list=document.createElement('details');list.className='simple-disclosure';list.append(joyText('summary',`Travel documents (${documents.length})`));
@@ -117,15 +117,26 @@ function renderTripTravelTools(workspace,trip){
   section.append(list);workspace.append(section);
 }
 
-function openTripTravelForm(trip){
+function openTripTravelForm(trip,initialKind='flight'){
   const userId=state.session?.user?.id;
   joyDialog('Add your travel details',[]);
   const dialog=document.getElementById('journeyDetailDialog'),content=dialog.querySelector('.joy-detail-lines');
   content.append(joyText('p','Saved to this trip. These details do not book or confirm travel. Times use your device time zone; convert destination-local times before saving.'));
   const form=document.createElement('form');form.className='trip-travel-form';
-  form.innerHTML='<label>Travel type<select name="kind"><option value="flight">Flight</option><option value="stay">Stay</option><option value="ride">Ride share / transportation</option></select></label><label><span data-name-label>Airline</span><input name="name" maxlength="120" required></label><label data-flight>Flight number<input name="number" maxlength="30"></label><label><span data-from-label>Departure airport</span><input name="from" maxlength="240"></label><label data-destination><span data-to-label>Arrival airport</span><input name="to" maxlength="240"></label><label><span data-start-label>Departure</span><input name="startsAt" type="datetime-local" required></label><label data-end><span data-end-label>Arrival</span><input name="endsAt" type="datetime-local"></label><label data-flight>Boarding time (optional)<input name="boardingAt" type="datetime-local"></label><label data-flight>Gate (optional)<input name="gate" maxlength="40"></label><label data-flight>Seat (optional)<input name="seat" maxlength="40"></label><label>Booking reference (optional)<input name="reference" maxlength="100"></label><label>Notes (optional)<textarea name="notes" maxlength="1500" rows="3"></textarea></label><p role="status"></p><button type="submit" class="primary-button">Save to trip</button>';
+  form.innerHTML='<label>Travel type<select name="kind"><option value="flight">Flight</option><option value="stay">Stay</option><option value="ride">Ride share / taxi</option><option value="train">Train</option><option value="bus">Bus</option><option value="shuttle">Shuttle / transfer</option><option value="ferry">Ferry</option><option value="cruise">Cruise</option><option value="activity">Activity / excursion</option><option value="restaurant">Dining reservation</option></select></label><label><span data-name-label>Airline</span><input name="name" maxlength="120" required></label><label data-service><span data-number-label>Flight number</span><input name="number" maxlength="120"></label><label><span data-from-label>Departure airport</span><input name="from" maxlength="240"></label><label data-destination><span data-to-label>Arrival airport</span><input name="to" maxlength="240"></label><label><span data-start-label>Departure</span><input name="startsAt" type="datetime-local" required></label><label data-end><span data-end-label>Arrival</span><input name="endsAt" type="datetime-local"></label><label data-flight>Boarding time (optional)<input name="boardingAt" type="datetime-local"></label><label data-flight><span data-gate-label>Gate (optional)</span><input name="gate" maxlength="40"></label><label data-flight><span data-seat-label>Seat (optional)</span><input name="seat" maxlength="40"></label><label>Booking reference (optional)<input name="reference" maxlength="100"></label><label>Notes (optional)<textarea name="notes" maxlength="1500" rows="3"></textarea></label><p role="status"></p><button type="submit" class="primary-button">Save to trip</button>';
   const kind=form.elements.kind;
-  const draw=()=>{const flight=kind.value==='flight',stay=kind.value==='stay';for(const field of form.querySelectorAll('[data-flight]')){field.hidden=!flight;field.querySelector('input').disabled=!flight;}form.elements.number.required=flight;form.querySelector('[data-name-label]').textContent=flight?'Airline':stay?'Name of stay':'Ride provider';form.querySelector('[data-from-label]').textContent=flight?'Departure airport':stay?'Address (optional)':'Pickup location';form.elements.from.required=!stay;form.querySelector("[data-to-label]").textContent=flight?"Arrival airport":"Drop-off location";form.querySelector('[data-destination]').hidden=stay;form.elements.to.disabled=stay;form.elements.to.required=!stay;form.querySelector('[data-start-label]').textContent=flight?'Departure':stay?'Check-in':'Pickup time';form.querySelector('[data-end-label]').textContent=stay?'Check-out (optional)':'Arrival (optional)';form.querySelector('[data-end]').hidden=kind.value==='ride';form.elements.endsAt.disabled=kind.value==='ride';};kind.addEventListener('change',draw);draw();
+  const draw=()=>{
+    const flight=kind.value==='flight',stay=kind.value==='stay',cruise=kind.value==='cruise',outing=['activity','restaurant'].includes(kind.value),ride=kind.value==='ride';
+    for(const field of form.querySelectorAll('[data-flight]')){field.hidden=!(flight||cruise);field.querySelector('input').disabled=!(flight||cruise);}
+    form.querySelector('[data-service]').hidden=stay||outing;form.elements.number.disabled=stay||outing;form.elements.number.required=flight||cruise;form.elements.number.maxLength=flight?30:120;
+    form.querySelector('[data-number-label]').textContent=cruise?'Ship name':flight?'Flight number':'Service number (optional)';
+    form.querySelector('[data-name-label]').textContent=flight?'Airline':stay?'Name of stay':cruise?'Cruise line':kind.value==='restaurant'?'Restaurant name':outing?'Activity name':'Transport provider';
+    form.querySelector('[data-from-label]').textContent=flight?'Departure airport':stay?'Address (optional)':cruise?'Departure port':outing?'Venue / location (optional)':'Starting point';form.elements.from.required=!stay&&!outing;
+    form.querySelector('[data-to-label]').textContent=flight?'Arrival airport':cruise?'Return port (optional)':outing?'Address (optional)':'Destination';form.querySelector('[data-destination]').hidden=stay;form.elements.to.disabled=stay;form.elements.to.required=!stay&&!cruise&&!outing;
+    form.querySelector('[data-start-label]').textContent=flight?'Departure':stay?'Check-in':cruise?'Sailing':outing?'Reservation / activity starts':'Departure / pickup';
+    form.querySelector('[data-end-label]').textContent=stay?'Check-out (optional)':cruise?'Return (optional)':outing?'Ends (optional)':'Arrival (optional)';form.querySelector('[data-end]').hidden=ride;form.elements.endsAt.disabled=ride;
+    form.querySelector('[data-gate-label]').textContent=cruise?'Terminal (optional)':'Gate (optional)';form.querySelector('[data-seat-label]').textContent=cruise?'Cabin (optional)':'Seat (optional)';
+  };kind.value=[...kind.options].some(o=>o.value===initialKind)?initialKind:'flight';kind.addEventListener('change',draw);draw();
   form.addEventListener('submit',async event=>{event.preventDefault();if(!form.reportValidity()||userId!==state.session?.user?.id||trip.id!==state.activeTripId)return;const button=form.querySelector('[type=submit]'),status=form.querySelector('[role=status]');button.disabled=true;status.textContent='Saving your travel details...';
     try{const body=Object.fromEntries(new FormData(form));for(const key of ['startsAt','endsAt','boardingAt'])if(body[key])body[key]=new Date(body[key]).toISOString();const result=await apiRequest('/api/trip-travel',{method:'POST',body:JSON.stringify({...body,tripId:trip.id})});if(result.skipped||!result.record?.id)throw new Error('Travel details were not saved. Please retry.');if(userId!==state.session?.user?.id||trip.id!==state.activeTripId)return;dialog.close();await loadAccountData();}
     catch(error){status.textContent=error.message;}finally{button.disabled=false;}

@@ -11,7 +11,7 @@ export default async function handler(req,res){
   if(!await requireTripRole(supabase,body.tripId,user.id,['owner','admin','organizer']))return res.status(403).json({error:'Trip organizer access is required to add travel records.'});
   let entry;try{entry=tripTravelRecord(body,user.id);}catch(error){return res.status(400).json({error:error.message});}
   const {data,error}=await supabase.from(entry.table).insert(entry.record).select('id').single();
-  if(error||!data?.id)return res.status(500).json({error:'Travel details could not be saved. Please retry.'});
+  if(error||!data?.id)return res.status(error?.code==='23505'?409:500).json({error:error?.code==='23505'?'This trip already has cruise details saved. Open those details before adding another cruise.':'Travel details could not be saved. Please retry.'});
   await writeAuditLog(supabase,{actorUserId:user.id,tripId:body.tripId,action:'trip_travel.created',entityType:entry.table,entityId:data.id});
   return res.status(201).json({record:{id:data.id,kind:body.kind},providerConfirmed:false});
 }
