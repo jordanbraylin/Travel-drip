@@ -17,10 +17,10 @@ export default async function handler(req,res){
   if(id)query=query.eq('id',id);
   const {data,error:readError}=await query.order('starts_on',{ascending:true}).limit(60);
   if(readError)return res.status(503).json({error:'Public events could not load.'});
-  const events=await Promise.all((data||[]).filter(isPublicEvent).map(async event=>{const projected=await cover(client,event,publicEventProjection(event));const count=await client.from('event_registrations').select('id',{count:'exact',head:true}).eq('event_id',event.id).in('status',['registered','checked_in']);if(!count.error)projected.registeredCount=count.count||0;return projected;}));
+  const visible=(data||[]).filter(isPublicEvent);const {data:totals,error:totalsError}=await client.rpc('event_registration_totals',{p_events:visible.map(e=>e.id)});const events=await Promise.all(visible.map(async event=>{const projected=await cover(client,event,publicEventProjection(event));if(!totalsError)projected.registeredCount=Number(totals?.find(x=>x.event_id===event.id)?.registered_count||0);return projected;}));
   return res.status(200).json({events});
  }
- const {user,supabase}=await requireAuthenticatedUser(req,res);if(!user||!supabase)return;
+ const {user,supabase}=await requireAuthenticatedUser(req,res);if(!user||!supabase)return;if(!await takeSearchSlot(req,res,'event-workspace:'+user.id,req.method==='GET'?100:30))return;
  if(req.method==='GET'&&scope==='saved'){
   const {data,error}=await supabase.from('saved_places').select('id,provider_ref').eq('user_id',user.id).eq('category','event').limit(100);
   if(error)return res.status(503).json({error:'Saved events could not load.'});return res.status(200).json({savedIds:[...new Set((data||[]).map(x=>x.provider_ref))]});

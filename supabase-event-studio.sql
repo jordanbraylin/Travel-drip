@@ -1,3 +1,4 @@
+begin;
 -- Additive event registrations. Apply after the existing event-planning schema.
 create table if not exists public.event_registrations (
  id uuid primary key default gen_random_uuid(),
@@ -72,3 +73,17 @@ begin
 end $$;
 revoke all on function public.save_event_studio(uuid,timestamptz,jsonb,jsonb) from public,anon,authenticated;
 grant execute on function public.save_event_studio(uuid,timestamptz,jsonb,jsonb) to service_role;
+
+-- Batch public attendance totals; never return guest identities.
+create or replace function public.event_registration_totals(p_events uuid[])
+returns table(event_id uuid,registered_count bigint) language sql stable security definer set search_path=public as $$
+ select r.event_id,count(*) from public.event_registrations r join public.trips t on t.id=r.event_id where r.event_id=any(p_events[1:60]) and r.status in ('registered','checked_in') and t.privacy='public' and t.status='published' and t.organization_id is null and t.trip_type not in ('corporate_retreat','business_event') group by r.event_id;
+$$;
+revoke all on function public.event_registration_totals(uuid[]) from public,anon,authenticated;
+grant execute on function public.event_registration_totals(uuid[]) to service_role;
+
+-- Event lifecycle values must also be accepted by the canonical trip record.
+alter table public.trips drop constraint if exists trips_status_check;
+alter table public.trips add constraint trips_status_check check(status in ('draft','active','published','archived','completed','cancelled'));
+
+commit;
