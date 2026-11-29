@@ -86,4 +86,7 @@ grant execute on function public.event_registration_totals(uuid[]) to service_ro
 alter table public.trips drop constraint if exists trips_status_check;
 alter table public.trips add constraint trips_status_check check(status in ('draft','active','published','archived','completed','cancelled'));
 
+alter table public.trips drop constraint if exists trips_privacy_check;
+alter table public.trips add constraint trips_privacy_check check(privacy in ('private','invite_only','approval_required','public_link','public'));
+
 commit;
