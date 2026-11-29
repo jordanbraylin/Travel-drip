@@ -90,7 +90,7 @@ function renderWalletStudio() {
   const trip = state.accountData.activeTrip, access = state.walletAccess;
   const valid = Boolean(trip && access.tripId === trip.id && access.status === "ready");
   const members = (state.accountData.records?.trip_members || []).filter(m => !m.status || m.status === "active");
-  context.querySelector("span").textContent = trip ? [trip.title || "Your trip", tripWorkspaceDates(trip), `${members.length || state.accountData.counts?.members || 1} travelers`].filter(Boolean).join(" · ") : "Choose or create a trip to manage its funds.";
+  context.querySelector("span").textContent = trip ? [trip.title || "Your trip", tripWorkspaceDates(trip), `${members.length || state.accountData.counts?.members || 1} ${(members.length || state.accountData.counts?.members || 1) === 1 ? "traveler" : "travelers"}`].filter(Boolean).join(" · ") : "Choose or create a trip to manage its funds.";
   const picker = document.querySelector("#walletStudioTripPicker");
   const trips = state.accountData.trips || [];
   if (picker.dataset.tripList !== JSON.stringify(trips.map(t => [t.id, t.title]))) { picker.replaceChildren(...(trips.length ? trips : [{id:"",title:"Choose a trip"}]).map(t => { const o = document.createElement("option"); o.value = t.id; o.textContent = t.title || "Untitled trip"; return o; })); picker.dataset.tripList = JSON.stringify(trips.map(t => [t.id,t.title])); }
@@ -133,6 +133,7 @@ function renderApprovedWalletActivity(access, valid) {
     amount.append(walletNode("strong", "", formatWalletMoney(item.amountCents,item.currency || access.wallet.currency)), walletNode("span", "wallet-activity-badge", String(item.status || "pending").replaceAll("_"," ")));
     row.append(copy,amount); ledger.append(row);
   }
+  window.lucide?.createIcons({root:ledger});
 }
 
 function walletCustomSplit(total, entries) {
