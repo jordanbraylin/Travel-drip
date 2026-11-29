@@ -17,7 +17,8 @@ export function destinationExcursions(destination, guides) {
     const intro=[...new Intl.Segmenter('en',{granularity:'sentence'}).segment(text)].slice(0,2).map(part=>part.segment).join(' ');
     if(/\b(ride|rides|simulator)\b/i.test(intro))continue;
     let category;
-    if(/\b(museum|temple|shrine|palace|castle|cathedral|monument)\b/i.test(title))category='Culture & history';
+    if(/\b(casino|theatre|theater)\b/i.test(title))category='Entertainment';
+    else if(/\b(museum|temple|shrine|palace|castle|cathedral|monument)\b/i.test(title))category='Culture & history';
     else if(/\b(garden|gardens|park|beach|waterfall|island|zoo|aquarium)\b/i.test(title))category='Nature & outdoors';
     else if(/\b(neighborhood|neighbourhood|district|market|quarter)\b/i.test(intro))category='Neighborhoods';
     else if(/\b(museum|temple|shrine|palace|castle|cathedral|archaeological|monument)\b/i.test(intro))category='Culture & history';

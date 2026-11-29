@@ -54,7 +54,7 @@ function drawDestinationDiscovery(data){
 function discoveryThemeItems(data,theme) {
   const places=data.placeListings||[],excursions=data.excursions||[];
   const items=theme==='food' ? [...(data.restaurants||[]),...(data.markets||[]),...places.filter(x=>['food','markets'].includes(x.category)),...excursions.filter(x=>/market/i.test(x.title))] : theme==='outdoor' ? [...excursions.filter(x=>x.category==='Nature & outdoors'),...places.filter(x=>['outdoor','beaches'].includes(x.category))] : theme==='hidden' ? [...excursions.filter(x=>['Culture & history','Neighborhoods','Landmarks'].includes(x.category)),...places.filter(x=>['hidden','activities','attractions'].includes(x.category))] : [...excursions,...places.filter(x=>['activities','attractions'].includes(x.category))];
-  const seen=new Set();return items.filter(x=>{const key=(x.sourceUrl||x.title||'').toLowerCase();if(!key||seen.has(key))return false;seen.add(key);return true;});
+  const seen=new Set(),names=new Set();return items.filter(x=>{const key=(x.sourceUrl||x.title||'').toLowerCase(),name=String(x.title||'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().trim();if(!key||seen.has(key)||names.has(name))return false;seen.add(key);names.add(name);return true;});
 }
 function renderThemedDiscovery(host,data,theme) {
   const titles={food:'Taste something new',activities:'A little adventure',hidden:'Find the hidden gems',outdoor:'Slow down by the sea'};

@@ -1,6 +1,11 @@
 import {cachedPublicResult,takeProviderSlot} from './_search-store.js';
 const cache=new Map(),pending=new Map();
 const tags={food:'amenity:restaurant',activities:'tourism:museum',trending:'tourism:attraction',outdoor:'leisure:park',hotels:'tourism:hotel',markets:'amenity:marketplace',beaches:'natural:beach',attractions:'tourism:attraction',hidden:'tourism:museum'};
+export function openPlaceQuery(category,place={}) {
+  const code=String(place.countrycode||'').toUpperCase();
+  const local={markets:{PT:'mercado',BR:'mercado',ES:'mercado',MX:'mercado',AR:'mercado',FR:'marché',IT:'mercato',DE:'markt'},beaches:{PT:'praia',BR:'praia',ES:'playa',MX:'playa',AR:'playa',FR:'plage',IT:'spiaggia',DE:'strand'}};
+  return local[category]?.[code] || (category==='markets'?'market':tags[category]?.split(':')[1]);
+}
 export function supportsOpenPlaces(category){return Boolean(tags[category]);}
 async function fetchPhoton(params){
   const url=new URL('https://photon.komoot.io/api/');url.search=new URLSearchParams({...params,lang:'en'});
@@ -20,8 +25,9 @@ export async function searchOpenPlaces({destination='',category='trending',query
     const city=locations.find(x=>['city','town','village','municipality','province','state','island'].includes(x.properties?.osm_value));
     const [lon,lat]=city?.geometry?.coordinates||[];if(!Number.isFinite(lon)||!Number.isFinite(lat))throw new Error('Destination could not be resolved.');
     const [tag,tagValue]=tags[category].split(':');
-    const bbox=[Math.max(-180,lon-.12),Math.max(-90,lat-.08),Math.min(180,lon+.12),Math.min(90,lat+.08)].join(',');
-    const features=await photonPublicLookup({q:query||tagValue,limit:'8',osm_tag:tags[category],bbox,lat:String(lat),lon:String(lon)});
+    const dx=category==='beaches'?.3:.12,dy=category==='beaches'?.18:.08;
+    const bbox=[Math.max(-180,lon-dx),Math.max(-90,lat-dy),Math.min(180,lon+dx),Math.min(90,lat+dy)].join(',');
+    const features=await photonPublicLookup({q:query||openPlaceQuery(category,city.properties),limit:'8',osm_tag:tags[category],bbox,lat:String(lat),lon:String(lon)});
     const seen=new Set();
     const results=features.filter(x=>x.properties?.name&&x.properties.osm_key===tag&&x.properties.osm_value===tagValue).flatMap(x=>{
       const p=x.properties,type={N:'node',W:'way',R:'relation'}[p.osm_type];
