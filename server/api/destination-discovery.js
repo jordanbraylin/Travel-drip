@@ -9,7 +9,7 @@ function remember(key,value,ttl){if(cache.size>=200)cache.delete(cache.keys().ne
 export async function suggestDestinations(query){
   const q=String(query||'').trim().slice(0,120);if(q.length<2)return[];
   const key=`suggest:${q.toLowerCase()}`,saved=cache.get(key);if(saved?.until>Date.now())return saved.value;
-  const data={features:await photonPublicLookup({q,limit:'7'})};const results=(data.features||[]).filter(f=>['city','town','village','municipality','country','state','county','province','island'].includes(f.properties?.osm_value)&&!['house','street'].includes(f.properties?.type)&&! /\bairport\b/i.test(f.properties?.name||'')).map(f=>{const p=f.properties;return {name:p.name,country:p.country||'',label:[...new Set([p.name,p.state,p.country].filter(Boolean))].join(', ')};}).filter(p=>p.name);
+  const data={features:await photonPublicLookup({q,limit:'7'})};const results=(data.features||[]).filter(f=>['city','town','village','municipality','country','state','county','province','island'].includes(f.properties?.osm_value)&&!['house','street'].includes(f.properties?.type)&&! /\bairport\b/i.test(f.properties?.name||'')).map(f=>{const p=f.properties;const coordinates=f.geometry?.coordinates;return {...(Array.isArray(coordinates)&&Number.isFinite(coordinates[0])&&Number.isFinite(coordinates[1])?{latitude:coordinates[1],longitude:coordinates[0]}:{}),name:p.name,country:p.country||'',label:[...new Set([p.name,p.state,p.country].filter(Boolean))].join(', ')};}).filter(p=>p.name);
   return remember(key,[...new Map(results.map(p=>[p.label,p])).values()].slice(0,5),300000);
 }
 export async function discoverDestination(query,theme='all'){
