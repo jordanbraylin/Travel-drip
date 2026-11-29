@@ -58,7 +58,7 @@ function renderTripItinerary(section) {
   banner.append(image, copy);
   workspace.append(banner);
   const steps = document.createElement("div"); steps.className = "journey-planning-steps";
-  for (const [name, value] of [["Destination", trip?.destination], ["Dates", trip?.starts_on && trip?.ends_on], ["Activities", state.accountData.records?.schedule_items?.length]]) {
+  for (const [name, value] of [["Destination", trip?.destination], ["Dates", trip?.starts_on && trip?.ends_on], ["Activities", ((state.accountData.records?.schedule_items?.length||0)+(trip?.settings?.eventStudio?.schedule?.length||0)+(state.accountData.records?.cruise_excursions?.length||0))]]) {
     const step = document.createElement("span"); step.textContent = name; step.classList.toggle("complete", Boolean(value)); step.setAttribute("aria-label", `${name}: ${value ? "added" : "not added"}`); steps.append(step);
   }
   workspace.append(steps);
