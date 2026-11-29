@@ -76,7 +76,7 @@ function initializeWalletStudio() {
   history.append(walletNode("h3", "", "Recent activity"));
   const ledger = panel.querySelector("#sharedWalletLedger"); legacy.append(panel.querySelector(".wallet-ledger-meta")); history.append(ledger);
   const all = walletNode("button", "wallet-view-activity", "View all activity"); all.type = "button";
-  all.addEventListener("click", () => { const dialog = document.createElement("dialog"); dialog.className = "wallet-activity-dialog joy-dialog"; dialog.setAttribute("aria-label", "All contribution activity"); const close = walletNode("button", "", "Close"); close.type = "button"; close.addEventListener("click", () => dialog.close()); dialog.append(walletNode("h2", "", "All contribution activity"), close, ledger.cloneNode(true)); dialog.querySelector('[id="sharedWalletLedger"]').removeAttribute("id"); dialog.addEventListener("close", () => dialog.remove(), {once:true}); document.body.append(dialog); dialog.showModal(); });
+  all.addEventListener("click", () => { const dialog = document.createElement("dialog"); dialog.className = "wallet-activity-dialog joy-dialog"; dialog.dataset.walletAccount = state.session?.user?.id || ""; dialog.dataset.walletTrip = state.accountData.activeTrip?.id || ""; dialog.setAttribute("aria-label", "All contribution activity"); const close = walletNode("button", "", "Close"); close.type = "button"; close.addEventListener("click", () => dialog.close()); dialog.append(walletNode("h2", "", "All contribution activity"), close, ledger.cloneNode(true)); dialog.querySelector('[id="sharedWalletLedger"]').removeAttribute("id"); dialog.addEventListener("close", () => dialog.remove(), {once:true}); document.body.append(dialog); dialog.showModal(); });
   history.append(all); desk.append(history);
   activity.addEventListener("click", () => { history.scrollIntoView({block:"center",behavior:"smooth"}); history.tabIndex = -1; history.focus({preventScroll:true}); });
   split.addEventListener("click", () => splitter.querySelector('[name="total"]').focus({preventScroll:true}));
@@ -186,7 +186,7 @@ function calculateApprovedWalletSplit(showError=false) {
     const people=approvedWalletSelectedPeople();
     const shares=walletApprovedSplit.mode==="custom" ? walletCustomSplit(form.elements.total.value,Array.from(form.querySelectorAll("#walletCustomShares input")).map(n=>n.value)) : calculateWalletSplit(form.elements.total.value,people.length);
     const fmt=cents=>formatWalletMoney(cents,form.elements.currency.value);
-    button.textContent=walletApprovedSplit.mode==="equal" && shares.every(v=>v===shares[0]) ? `${fmt(shares[0])} each · ${shares.length} ${shares.length===1?"person":"people"}` : `${fmt(shares.reduce((s,v)=>s+v,0))} · ${shares.length} shares`;
+    button.textContent=walletApprovedSplit.mode==="equal" && shares.every(v=>v===shares[0]) ? `${fmt(shares[0])} each · ${shares.length} ${shares.length===1?"person":"people"}` : `${fmt(shares.reduce((s,v)=>s+v,0))} · ${shares.length} ${shares.length===1?"share":"shares"}`;
     if(showError || !shares.every(v=>v===shares[0]) || walletApprovedSplit.mode==="custom")shares.forEach((v,i)=>result.append(walletNode("p","",`${people[i].name}: ${fmt(v)}`)));
   }catch(error){button.textContent="Calculate split";if(showError)result.textContent=error.message;}
 }
