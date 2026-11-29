@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';import vm from 'node:vm';
+const context=vm.createContext({});vm.runInContext(fs.readFileSync('journey-dashboard.js','utf8'),context);
+const records={flights:[{id:'flight',trip_id:'trip',departure_airport:'HND',arrival_airport:'LAX',departs_at:'2026-12-12T13:00:00Z',arrives_at:'2026-12-12T23:00:00Z',airline:'Saved airline',status:'saved',details:{confirmation_number:'TEST-ONLY'}}],transportation_records:[{id:'ride',trip_id:'trip',pickup_location:'HND Airport',dropoff_location:'Tokyo Station',pickup_at:'2026-12-11T12:30:00Z',provider_name:'Saved taxi',transportation_type:'ride_share',status:'planned',details:{arrival_at:'2026-12-11T13:15:00Z'}},{id:'wrong',trip_id:'other',pickup_at:'2026-12-10T00:00:00Z'},{id:'cancel',trip_id:'trip',pickup_at:'2026-12-10T00:00:00Z',status:'cancelled'},{id:'past',trip_id:'trip',pickup_at:'2026-11-10T12:00:00Z'}]};
+const models=context.journeyBookingModels(records,'trip',Date.parse('2026-11-29T00:00:00Z'));
+assert.deepEqual(Array.from(models,x=>x.id),['ride','flight','past']);
+assert.equal(models[0].route,'HND Airport to Tokyo Station');assert.equal(models[0].duration,45);assert.equal(models[0].isPast,false);assert.equal(models[1].reference,'TEST-ONLY');assert.equal(models[1].status,'saved');assert.equal(models[2].isPast,true);
+assert.equal(context.journeyBookingModels(records,null).length,0);
+const unknown=context.journeyBookingModels({transportation_records:[{trip_id:'trip',pickup_at:'invalid',details:{arrival_at:'invalid'}}]},'trip')[0];assert.equal(unknown.start,null);assert.equal(unknown.arrival,null);assert.equal(unknown.duration,null);
+console.log('Journey bookings passed: cross-mode next journey, exact saved timing, cancelled/other-trip exclusion, past and missing-time handling.');

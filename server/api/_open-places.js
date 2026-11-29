@@ -1,6 +1,6 @@
 import {cachedPublicResult,takeProviderSlot} from './_search-store.js';
 const cache=new Map(),pending=new Map();
-const tags={food:'amenity:restaurant',activities:'tourism:museum',trending:'tourism:attraction',outdoor:'leisure:park',hotels:'tourism:hotel'};
+const tags={food:'amenity:restaurant',activities:'tourism:museum',trending:'tourism:attraction',outdoor:'leisure:park',hotels:'tourism:hotel',markets:'amenity:marketplace',beaches:'natural:beach',attractions:'tourism:attraction',hidden:'tourism:museum'};
 export function supportsOpenPlaces(category){return Boolean(tags[category]);}
 async function fetchPhoton(params){
   const url=new URL('https://photon.komoot.io/api/');url.search=new URLSearchParams({...params,lang:'en'});

@@ -1,6 +1,6 @@
-const CACHE_NAME = "traveldrip-v276";
+const CACHE_NAME = "traveldrip-v277";
 const APP_SHELL = [
-  "/wallet-studio.js?v=4",
+  "/wallet-studio.js?v=5",
   "/wallet-studio.css?v=5",
   "/vendor/adventure-fredoka-600.ttf",
   "/trip-experiences.js?v=6",
@@ -20,7 +20,7 @@ const APP_SHELL = [
   "/icons/coastal-cruise.jpg",
   "/icons/coastal-transport.jpg",
 
-  "/adventure-social.js?v=5",
+  "/adventure-social.js?v=6",
   "/vendor/adventure-nunito-400.ttf",
   "/vendor/adventure-nunito-700.ttf",
   "/vendor/adventure-nunito-900.ttf",
@@ -39,7 +39,7 @@ const APP_SHELL = [
   "/offline.html",
   "/styles.css?v=126",
   "/navigation.css?v=93",
-  "/app.js?v=127",
+  "/app.js?v=128",
   "/passport-book.js?v=1",
   "/passport-book.css?v=2",
   "/auth-workflows.js?v=4",
@@ -52,10 +52,10 @@ const APP_SHELL = [
   "/trip-joy.css?v=1",
   "/trip-itinerary.js?v=4",
   "/trip-workspaces.js?v=9",
-  "/journey-dashboard.js?v=12",
-  "/discovery-studio.js?v=9",
-  "/discovery-studio.css?v=3",
-  "/journey-dashboard.css?v=4",
+  "/journey-dashboard.js?v=13",
+  "/discovery-studio.js?v=10",
+  "/discovery-studio.css?v=4",
+  "/journey-dashboard.css?v=5",
   "/vendor/lucide.min.js?v=1",
   "/trip-workspaces.css?v=5",
   "/planning-studio.js?v=1",

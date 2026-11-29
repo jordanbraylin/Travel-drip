@@ -69,6 +69,56 @@ function getJourneyRecords(mode) {
   return (records.transportation_records || []).filter((row) => types[mode]?.test(row.transportation_type || row.transport_type || "")).map((row) => ({ ...row, journeyType: "ground" }));
 }
 
+function journeyBookingModels(records, tripId, now = Date.now()) {
+  if (!tripId) return [];
+  const models = [];
+  const cancelled = /^(cancelled|canceled|void|voided|deleted|refunded|rejected)$/i;
+  for (const [table, kind] of [["flights", "flight"], ["transportation_records", "ground"], ["cruise_bookings", "cruise"]]) {
+    for (const row of records[table] || []) {
+      if (row.trip_id !== tripId || cancelled.test(row.status || row.reservation_status || "")) continue;
+      const details = row.details || row.metadata || {};
+      const cruise = kind === "cruise", flight = kind === "flight";
+      const type = flight ? "flight" : cruise ? "cruise" : row.transportation_type || row.transport_type || "ride";
+      const icon = flight ? "plane-takeoff" : cruise || /ferry/i.test(type) ? "ship" : /train|rail/i.test(type) ? "train-front" : /bus|shuttle|transfer/i.test(type) ? "bus-front" : "car-front";
+      const start = flight ? row.departs_at : cruise ? details.sailing_at || (row.sailing_date ? row.sailing_date + "T00:00:00" : null) : row.pickup_at;
+      const arrival = flight ? row.arrives_at : cruise ? details.return_at || row.return_date : details.arrival_at;
+      const from = flight ? row.departure_airport : cruise ? row.departure_port : row.pickup_location;
+      const to = flight ? row.arrival_airport : cruise ? row.arrival_port : row.dropoff_location;
+      const provider = row.airline || row.cruise_line || row.provider_name || "Provider not added";
+      const startMs = Date.parse(start), endMs = Date.parse(arrival);
+      const isPast = Number.isFinite(endMs) ? endMs < now : Number.isFinite(startMs) && startMs < now;
+      const duration = Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs ? Math.round((endMs - startMs) / 60000) : null;
+      models.push({id: row.id, tripId, type, icon, from, to, route: [from,to].filter(Boolean).join(" to ") || provider, provider, start: Number.isFinite(startMs) ? start : null, arrival: Number.isFinite(endMs) ? arrival : null, isPast, duration, reference: row.provider_ref || row.booking_confirmation || details.confirmation_number || details.booking_reference || "", service: row.flight_number || row.ship_name || details.service_number || "", status: row.status || row.reservation_status || "saved", details, photo: flight ? "icons/coastal-flight.jpg" : cruise ? "icons/coastal-cruise.jpg" : "icons/coastal-transport.jpg"});
+    }
+  }
+  return models.sort((a,b) => Number(a.isPast)-Number(b.isPast) || (a.isPast ? (Date.parse(b.start)||0)-(Date.parse(a.start)||0) : (Date.parse(a.start)||Infinity)-(Date.parse(b.start)||Infinity)));
+}
+function openJourneyBookingDetails(item) {
+  if (!state.session?.user || state.accountData.activeTrip?.id !== item.tripId) return;
+  const lines = [item.provider, item.service && `Service: ${item.service}`, item.from && `From: ${item.from}`, item.to && `To: ${item.to}`, item.start && `Departure / pickup: ${new Date(item.start).toLocaleString()}`, item.arrival && `Arrival: ${new Date(item.arrival).toLocaleString()}`, item.reference && `Confirmation: ${item.reference}`, `Record status: ${String(item.status).replaceAll("_"," ")}`, item.details.gate && `Gate: ${item.details.gate}`, item.details.seat && `Seat: ${item.details.seat}`, item.details.boarding_time && `Boarding: ${new Date(item.details.boarding_time).toLocaleString()}`, item.details.notes, "Saved trip details. This card does not confirm a new purchase or provide live tracking."].filter(Boolean);
+  joyDialog(item.route, lines);
+}
+function renderJourneyBookingCard(item) {
+  const card = document.createElement("section"); card.className = "journey-next journey-booking-card"; card.setAttribute("aria-label", item ? "Saved transportation booking" : "No saved transportation");
+  if (!item) {
+    const info = document.createElement("div"); const title = document.createElement("h4"); title.textContent = "Your next journey starts here";
+    const note = document.createElement("p"); note.textContent = "Save your flight, train, ride, or shuttle confirmation to see its route and times here."; info.append(title,note); card.append(journeyIcon("tickets-plane"),info); return card;
+  }
+  const body = document.createElement("div"); body.className = "journey-booking-body";
+  const icon = document.createElement("span"); icon.className = "journey-booking-icon"; icon.append(journeyIcon(item.icon));
+  const info = document.createElement("div"); info.className = "journey-booking-copy";
+  const route = document.createElement("h4"); route.textContent = item.route;
+  const date = document.createElement("p"); date.textContent = item.start ? new Date(item.start).toLocaleString(undefined,{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}) : "Departure time not added";
+  const arrival = document.createElement("p"); arrival.textContent = item.arrival ? `Arrive ${new Date(item.arrival).toLocaleString(undefined,{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}` : "Arrival time not added";
+  const provider = document.createElement("small"); provider.textContent = [item.provider,item.service].filter(Boolean).join(" · ");
+  info.append(route,date,arrival,provider);
+  const image = document.createElement("img"); image.src = item.photo; image.alt = ""; image.loading = "lazy";
+  body.append(icon,info,image);
+  const footer = document.createElement("div"); footer.className = "journey-booking-footer";
+  const timing = document.createElement("span"); timing.textContent = item.duration ? `Scheduled ${item.duration >= 60 ? `${Math.floor(item.duration/60)} hr ` : ""}${item.duration%60 ? `${item.duration%60} min` : ""}` : "Saved booking details";
+  footer.append(timing,workspaceButton("View booking",()=>openJourneyBookingDetails(item))); card.append(body,footer); return card;
+}
+
 function renderJourneyDashboard(target) {
   if(target==='exploreDrops'){renderDestinationDiscovery();return;}
   if (!["exploreDrops", "transportationPanel", "rideShareHub"].includes(target) || document.body.classList.contains("corporate-employee-mode")) return;
@@ -84,7 +134,6 @@ function renderJourneyDashboard(target) {
   workspace.replaceChildren();
   const header = workspaceHeading(target === "exploreDrops" ? "Find travel" : "Transportation", "Your next move, all in one place.");
   workspace.append(header);
-  renderJourneyCostComparison(workspace, target);
   const form = document.createElement("form"); form.className = "journey-search";
   const label = document.createElement("label"); label.textContent = "Destination or station";
   const input = document.createElement("input"); input.name = "destination"; input.type = "search"; input.placeholder = "Where are you going?"; input.required = true; input.maxLength = 160; input.value = previousQuery;
@@ -123,24 +172,24 @@ function renderJourneyDashboard(target) {
   form.append(workspaceButton("Browse guides", () => search("", input.value.trim(), "in_app")));
   if (journeyMode === "discover") form.append(workspaceButton("Check live places", () => search("", input.value.trim(), "live")));
   const title = document.createElement("h3"); title.textContent = "Your next move"; workspace.append(title);
-  const records = getJourneyRecords(journeyMode).sort((a, b) => String(a.departs_at || a.pickup_at || "").localeCompare(String(b.departs_at || b.pickup_at || "")));
-  const next = records.find((row) => new Date(row.departs_at || row.pickup_at).getTime() >= Date.now()) || records[0];
-  const move = document.createElement("section"); move.className = "journey-next";
-  move.append(journeyIcon(journeyMode === "flights" ? "plane-takeoff" : journeyMode === "trains" ? "train-front" : "car-front"));
-  const info = document.createElement("div"); const route = document.createElement("h4");
-  route.textContent = next ? [next.departure_airport || next.pickup_location, next.arrival_airport || next.dropoff_location].filter(Boolean).join(" to ") || next.provider_name || "Saved journey" : "Your next journey starts here";
-  const detail = document.createElement("p");
-  const starts = next?.departs_at || next?.pickup_at;
-  detail.textContent = next ? `${starts ? new Date(starts).toLocaleString() : "Time not added"} · ${next.airline || next.provider_name || "Saved trip record"}` : "Saved flights and transport appear here after you add them to your trip.";
-  info.append(route, detail); move.append(info); workspace.append(move);
-  if (records.length > 1) {
-    const list = document.createElement("details"); const summary = document.createElement("summary"); summary.textContent = `All saved journeys (${records.length})`; list.append(summary);
-    for (const record of records) { const row = document.createElement("p"); row.textContent = [record.airline || record.provider_name, record.departure_airport || record.pickup_location, record.arrival_airport || record.dropoff_location, record.departs_at || record.pickup_at].filter(Boolean).join(" · "); list.append(row); }
+  const bookingModels = journeyBookingModels(state.session?.user ? state.accountData.records || {} : {}, state.accountData.activeTrip?.id);
+  const next = bookingModels.find(item => !item.isPast) || bookingModels[0];
+  if (next?.isPast) title.textContent = "Your latest saved journey";
+  workspace.append(renderJourneyBookingCard(next));
+  if (bookingModels.length > 1) {
+    const list = document.createElement("details"); list.className = "journey-saved-bookings";
+    const summary = document.createElement("summary"); summary.textContent = `All saved journeys (${bookingModels.length})`; list.append(summary);
+    for (const item of bookingModels) list.append(journeyAction(`${item.route} · ${item.start ? new Date(item.start).toLocaleString() : "Time not added"}`, item.icon, () => openJourneyBookingDetails(item)));
     workspace.append(list);
+  }
+  if (["flights", "transportation_records", "cruise_bookings"].some(table => state.accountData.moduleErrors?.[table])) {
+    const warning = document.createElement("p"); warning.className = "journey-booking-warning"; warning.setAttribute("role","status"); warning.textContent = "Some saved travel details could not load.";
+    workspace.append(warning, workspaceButton("Refresh trip details", () => loadAccountData()));
   }
   const tools = document.createElement("div"); tools.className = "journey-tools";
   tools.append(journeyAction("Private driver & ride share", "car-taxi-front", () => { journeyMode = "rideshare"; renderJourneyDashboard(target); }), journeyAction("Compare transport guides", "route", () => search("public transport", input.value.trim(), "in_app")));
   workspace.append(tools);
+  renderJourneyCostComparison(workspace, target);
   if (journeyMode === "rideshare") {
     const providers = document.createElement("div"); workspace.append(providers); renderFindTravelRideshare("rideshare", providers, (name) => search(`${name} ridesharing`, input.value.trim(), "in_app"));
   }

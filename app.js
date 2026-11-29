@@ -2401,6 +2401,7 @@ function renderAccountState(target = getTargetFromRoute()) {
   renderTripWorkspaces(target);
   renderPhotoFeed(target);
   renderJoyEvents(target);
+  if (target === "adminPanel") renderWalletAccess();
   if (target === "letsPlan") renderPlanningStudio();
   renderPlanningPlay(target);
   renderAdventureDashboard(target);

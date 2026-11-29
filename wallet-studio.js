@@ -82,6 +82,15 @@ function initializeWalletStudio() {
   split.addEventListener("click", () => splitter.querySelector('[name="total"]').focus({preventScroll:true}));
   const operationSummary = panel.querySelector(".wallet-operations-panel")?.closest("details")?.querySelector("summary");
   if (operationSummary) operationSummary.textContent = "Funding, reminders & planning target";
+  const payments = document.querySelector('#adminPanel [data-settings-panel="payments"]');
+  if (payments) {
+    const funding = panel.querySelector('.wallet-operations-panel')?.closest('details');
+    if (funding) { funding.id = 'walletFundingSettings'; payments.append(funding); }
+    const card = document.querySelector('#virtualCard');
+    if (card) { const wrapper = card.closest('details') || card; wrapper.removeAttribute('data-route-support'); card.removeAttribute('data-route-support'); payments.append(wrapper); }
+    for (const [button, focus] of [[add,'funds'],[request,'request'],[cardButton,'card']]) button.addEventListener('click', event => { event.stopImmediatePropagation(); openWalletPaymentSettings(focus); });
+    payments.querySelectorAll('.settings-row').forEach(row => { if (row.querySelector('strong')?.textContent === 'Virtual card controls') { const button = row.querySelector('button'); button.removeAttribute('data-target'); button.addEventListener('click',()=>openWalletPaymentSettings('card')); } });
+  }
   renderWalletStudio(); window.lucide?.createIcons({root:panel});
 }
 
@@ -200,4 +209,13 @@ function showWalletRefundDetails() {
     : "Refund eligibility depends on confirmed payments and booking commitments. No money is moved by viewing this summary.");
   lines.push("Each traveler’s funds remain tied to their own contributions. The bill splitter does not create deposits or refunds.");
   joyDialog("Refunds & unused funds", lines);
+}
+
+function openWalletPaymentSettings(focus = 'funds') {
+  navigateSafely('adminPanel', {updateHistory:true,settingsFocus:'payments'});
+  renderWalletAccess();
+  const target = document.querySelector(focus === 'card' ? '#virtualCard' : focus === 'request' ? '#paymentRequestForm' : '#fundsForm');
+  const details = target?.closest('details'); if (details) details.open = true;
+  (target?.hidden ? document.querySelector('#walletMessage') : target)?.scrollIntoView({block:'center',behavior:'smooth'});
+  if (focus === 'request' && target?.hidden && document.querySelector('#walletMessage')) document.querySelector('#walletMessage').textContent = 'Only a trip wallet administrator can create payment reminders.';
 }
