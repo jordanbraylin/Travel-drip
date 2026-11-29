@@ -6,6 +6,7 @@ const eventStudioTemplates=[
 let eventStudioState={owner:'',view:'upcoming',publicEvents:[],savedIds:[],loaded:false,loading:false,query:'',location:'',category:'',price:'all',date:'',sort:'upcoming',heroIndex:0,paused:false};
 let eventStudioTimer=null,eventStudioGeneration=0;
 const eventPendingPage=new URLSearchParams(location.search).get('event');
+let eventPendingConsumed=false;
 function resetEventStudio(){eventStudioGeneration++;clearInterval(eventStudioTimer);eventStudioTimer=null;document.querySelectorAll('#eventStudioDialog').forEach(d=>{d.close();d.remove();});eventStudioState={owner:'',view:'upcoming',publicEvents:[],savedIds:[],loaded:false,loading:false,query:'',location:'',category:'',price:'all',date:'',sort:'upcoming',heroIndex:0,paused:false};}
 function eventNode(tag,text='',className=''){const n=document.createElement(tag);n.textContent=text;n.className=className;return n;}
 function eventButton(text,run,primary=false){return workspaceButton(text,async event=>{try{await run(event);}catch(error){const host=document.querySelector('#eventStudioDialog .event-dialog-body')||document.querySelector('#eventStudioList');if(host)eventStudioMessage(host,error.message);}},primary);}
@@ -39,7 +40,7 @@ function renderEventStudio(target){
  const more=eventNode('details','','event-studio-legacy-tools');more.append(eventNode('summary','Existing invitation tools'));more.append(eventButton('Open invitation copy studio',()=>{const active=state.accountData.activeTrip;if(!ownStudioEvents().some(e=>e.id===active?.id)){openEventStudioCreate();return;}panel.classList.add('joy-designing');const detail=document.querySelector('#eventInviteStudio')?.closest('details');if(detail)detail.open=true;openEventInviteStudio();}));hub.append(more);
  if(!eventStudioState.loaded&&!eventStudioState.loading)void loadEventStudioSources();
  clearInterval(eventStudioTimer);eventStudioTimer=setInterval(()=>{if(document.body.dataset.activeRoute==='eventsPanel'&&!eventStudioState.paused&&!document.hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches){eventStudioState.heroIndex++;drawEventStudioHero();}},7000);
- if(eventPendingPage&&!eventStudioState.pageOpened){eventStudioState.pageOpened=true;void openEventStudioDetail(eventPendingPage);}
+ if(eventPendingPage&&!eventPendingConsumed){eventPendingConsumed=true;void openEventStudioDetail(eventPendingPage);}
 }
 function drawEventStudioHero(){
  const host=document.getElementById('eventStudioHero');if(!host)return;host.replaceChildren();
