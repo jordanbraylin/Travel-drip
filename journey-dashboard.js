@@ -186,6 +186,7 @@ function renderJourneyWallet() {
   const lastFour = valid ? String(access.card?.maskedLastFour || "") : "";
   document.querySelector("#journeyCardNumber").textContent = /^\d{4}$/.test(lastFour) ? `Card ending ${lastFour}` : valid ? access.wallet.displayName || "Trip funds" : "Your trip wallet";
   document.querySelector("#journeyCardStatus").textContent = valid && access.card ? String(access.card.status || "Card status unavailable").replaceAll("_", " ") : "No payment card issued";
+  if (typeof renderWalletStudio === "function") renderWalletStudio();
 }
 
 function transportQuoteTotal(amount, basis, travelers, currency) {

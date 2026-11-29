@@ -7928,6 +7928,7 @@ function wireLocalInteractions() {
   initializeConciergeLayout();
   initializeWalletSplitter();
   initializeJourneyWallet();
+  initializeWalletStudio();
   finalizeAdventureNavigation();
   initializeTripManagement();
   initializeLiveWeather();
