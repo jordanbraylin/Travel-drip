@@ -9,6 +9,7 @@ function beginInAppSearch(target) {
 }
 function isCurrentInAppSearch(target, requestId) { return journeySearches.get(target) === requestId; }
 function resetJourneyWorkspace() {
+  if(typeof resetTravelBookingSearch==='function')resetTravelBookingSearch();
   journeyComparisons.clear();
   for (const [target, requestId] of journeySearches) journeySearches.set(target, requestId + 1);
   journeyMode = "flights";
@@ -140,13 +141,13 @@ function renderJourneyDashboard(target) {
   const submit = document.createElement("button"); submit.type = "submit"; submit.className = "primary-button"; submit.textContent = "Search"; submit.prepend(journeyIcon("search"));
   label.append(input); form.append(label, submit); workspace.append(form);
   const tabs = document.createElement("div"); tabs.className = "journey-modes"; tabs.setAttribute("role", "group"); tabs.setAttribute("aria-label", "Transportation type");
-  for (const [key, title, icon] of [["flights", "Flights", "plane"], ["trains", "Trains", "train-front"], ["rideshare", "Ride share", "car-front"], ["shuttle", "Shuttle", "bus-front"], ["discover", "Discover", "compass"]]) {
+  for (const [key, title, icon] of [["flights", "Flights", "plane"], ["hotels", "Hotels", "bed-double"], ["trains", "Trains", "train-front"], ["rideshare", "Ride share", "car-front"], ["shuttle", "Shuttle", "bus-front"], ["discover", "Discover", "compass"]]) {
     const button = journeyAction(title, icon, () => { journeyMode = key; renderJourneyDashboard(target); });
     button.setAttribute("aria-pressed", String(journeyMode === key)); tabs.append(button);
   }
   workspace.append(tabs);
   const trip=state.accountData.activeTrip;
-  if(trip&&(trip.owner_user_id===state.session?.user?.id||['owner','admin','organizer'].includes(trip.myRole))){const save=document.createElement('div');save.className='journey-save-booking';save.append(journeyAction('Save existing booking details','ticket-check',()=>openTripTravelForm(trip,({trains:'train',rideshare:'ride',shuttle:'shuttle'})[journeyMode]||'flight')));const note=document.createElement('small');note.textContent='Keep your confirmation in this trip. This does not purchase travel.';save.append(note);workspace.append(save);}
+  if(trip&&(trip.owner_user_id===state.session?.user?.id||['owner','admin','organizer'].includes(trip.myRole))){const save=document.createElement('div');save.className='journey-save-booking';save.append(journeyAction('Save existing booking details','ticket-check',()=>openTripTravelForm(trip,({hotels:'stay',trains:'train',rideshare:'ride',shuttle:'shuttle'})[journeyMode]||'flight')));const note=document.createElement('small');note.textContent='Keep your confirmation in this trip. This does not purchase travel.';save.append(note);workspace.append(save);}
   panel.classList.toggle("journey-discover", journeyMode === "discover");
   const status = document.createElement("p"); status.className = "journey-status"; status.setAttribute("role", "status"); workspace.append(status);
   const resultsHost = target === "exploreDrops" ? "#exploreLiveResultsGrid" : target === "rideShareHub" ? "#travelLiveResults" : "#journeyTransportResults";
@@ -170,6 +171,9 @@ function renderJourneyDashboard(target) {
   };
   form.addEventListener("submit", (event) => { event.preventDefault(); search(); });
   form.append(workspaceButton("Browse guides", () => search("", input.value.trim(), "in_app")));
+  if(['flights','hotels'].includes(journeyMode)&&typeof renderTravelBookingSearch==='function'){
+    form.remove();renderTravelBookingSearch(workspace,target,journeyMode);const guides=document.createElement('details');guides.className='travel-guide-disclosure';const summary=document.createElement('summary');summary.textContent='Browse destination reference guides';guides.append(summary,form);workspace.append(guides);
+  }
   if (journeyMode === "discover") form.append(workspaceButton("Check live places", () => search("", input.value.trim(), "live")));
   const title = document.createElement("h3"); title.textContent = "Your next move"; workspace.append(title);
   const bookingModels = journeyBookingModels(state.session?.user ? state.accountData.records || {} : {}, state.accountData.activeTrip?.id);
@@ -193,7 +197,7 @@ function renderJourneyDashboard(target) {
   if (journeyMode === "rideshare") {
     const providers = document.createElement("div"); workspace.append(providers); renderFindTravelRideshare("rideshare", providers, (name) => search(`${name} ridesharing`, input.value.trim(), "in_app"));
   }
-  const note = document.createElement("p"); note.className = "journey-provider-note"; note.textContent = "Guides update here. Live fares, pickup times, and ticket booking are not connected."; workspace.append(note);
+  const note = document.createElement("p"); note.className = "journey-provider-note"; note.textContent = ["flights","hotels"].includes(journeyMode)?"Searching or saving an option does not book it. Add actual confirmation details to keep purchased travel in your itinerary.":"Guides update here. Live fares, pickup times, and ticket booking are not connected."; workspace.append(note);
   journeyIcons();
 }
 

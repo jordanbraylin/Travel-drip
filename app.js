@@ -4001,7 +4001,7 @@ function renderLiveHotelResults(results = [], sourceLabel = "Live hotel availabi
         <small>${escapeHtml(hotel.room)} • ${escapeHtml(hotel.board)}</small>
         <small>${escapeHtml(hotel.cancellation)}</small>
       </div>
-      <span class="status-pill">Availability found</span>
+      <span class="status-pill">${hotel.mode === "test" ? "Test result — not live" : "Availability snapshot"}</span>
     </article>
   `).join("");
 }
@@ -4020,7 +4020,7 @@ async function searchLiveHotelAvailability({ cityCode, checkInDate, checkOutDate
     renderLiveHotelResults(results, result.sourceLabel);
     hotelAvailabilityMessage(
       results.length
-        ? `${results.length} live availability result${results.length === 1 ? "" : "s"}. Availability and pricing can change until booking is confirmed.`
+        ? `${results.length} ${result.live ? "provider availability" : "test"} result${results.length === 1 ? "" : "s"}. ${result.live ? "Availability and pricing can change until booking is confirmed." : "Test rooms are not live or bookable."}`
         : "No live rooms were returned for those dates. Try another city, property, or date range.",
       results.length ? "success" : "empty"
     );
@@ -4034,7 +4034,7 @@ async function searchLiveHotelAvailability({ cityCode, checkInDate, checkOutDate
       provider: result.provider,
       sourceLabel: result.sourceLabel,
       resultCount: results.length,
-      live: true
+      live: result.live === true
     });
   } catch (error) {
     state.liveSearch.hotelResults = [];

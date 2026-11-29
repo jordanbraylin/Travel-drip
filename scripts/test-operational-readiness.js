@@ -57,6 +57,7 @@ try {
   globalThis.fetch = async (url) => String(url).includes("/oauth2/token")
     ? { ok: true, json: async () => ({ access_token: "test-only" }) }
     : { ok: !upstreamFailed, status: upstreamFailed ? 503 : 200, json: async () => ({ data: [] }) };
+  process.env.AMADEUS_API_BASE_URL="https://api.amadeus.com";
   const searchBody = { cityCode: "NYC", hotelId: "TESTONLY", checkInDate: "2099-04-04", checkOutDate: "2099-04-05" };
   const failedProvider = response();
   await hotelAvailability({ method: "POST", headers: {}, body: searchBody }, failedProvider);
