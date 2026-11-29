@@ -78,3 +78,14 @@ function renderWalletStudio() {
   const cardStatus = document.querySelector("#journeyCardStatus");
   if (valid && access.providerRequired && cardStatus) cardStatus.textContent = "No payment card issued";
 }
+
+function showWalletRefundDetails() {
+  const access = state.walletAccess;
+  const own = walletPersonalSnapshot(access, state.session?.user?.id, state.accountData.activeTrip?.id);
+  const lines = [own ? `Your recorded refundable funds: ${formatWalletMoney(own.refundableCents, own.currency)}.` : "Select a trip with permission to view your refundable funds."];
+  lines.push(access.providerRequired || access.fundingAvailable === false
+    ? "Refund processing is unavailable while payment-provider setup is incomplete. No refund request has been created."
+    : "Refund eligibility depends on confirmed payments and booking commitments. No money is moved by viewing this summary.");
+  lines.push("Each traveler’s funds remain tied to their own contributions. The bill splitter does not create deposits or refunds.");
+  joyDialog("Refunds & unused funds", lines);
+}

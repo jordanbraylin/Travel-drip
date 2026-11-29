@@ -172,7 +172,7 @@ function initializeJourneyWallet() {
     const button = actions.querySelector(selector); if (button) button.prepend(journeyIcon(icon));
   }
   actions.append(journeyAction("Recent activity", "history", () => { const details = panel.querySelector(".wallet-operations-panel")?.closest("details"); if (details) details.open = true; panel.querySelector("#sharedWalletLedger")?.scrollIntoView({ block: "center" }); }));
-  actions.append(journeyAction("Refunds", "rotate-ccw", () => { const target = document.querySelector("#requestRefundButton"); const details = target?.closest("details"); if (details) details.open = true; target?.scrollIntoView({ block: "center" }); target?.focus(); }));
+  actions.append(journeyAction("Refunds", "rotate-ccw", () => showWalletRefundDetails()));
   journeyIcons();
 }
 
