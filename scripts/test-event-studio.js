@@ -16,7 +16,7 @@ const event={id:eid,title:'Real host title',privacy:'public',status:'published',
 assert.equal(isPublicEvent(event),true);for(const patch of [{privacy:'private'},{status:'draft'},{organization_id:uid},{trip_type:'corporate_retreat'},{trip_type:'business_event'}])assert.equal(isPublicEvent({...event,...patch}),false);
 const projected=JSON.stringify(publicEventProjection(event));assert.doesNotMatch(projected,/PRIVATE|budgetItems|plannedCents|checklist|owner_user_id|coverPath/);assert.match(projected,/Our event/);
 const source=await readFile(new URL('../event-studio.js',import.meta.url),'utf8');const ctx=vm.createContext({location:{search:''},Date,URLSearchParams});vm.runInContext(source,ctx);
-assert.equal(vm.runInContext("eventMoneyInput('10.01')",ctx),1001);assert.equal(vm.runInContext("eventMoneyInput('0')",ctx),0);assert.throws(()=>vm.runInContext("eventMoneyInput('1.001')",ctx));
+assert.ok(!vm.runInContext("eventStudioDate('2026-12-07')",ctx).includes(':'));assert.match(vm.runInContext("eventStudioDate('2026-12-07')",ctx),/7/);assert.equal(vm.runInContext("eventMoneyInput('10.01')",ctx),1001);assert.equal(vm.runInContext("eventMoneyInput('0')",ctx),0);assert.throws(()=>vm.runInContext("eventMoneyInput('1.001')",ctx));
 ctx.records=[{id:'a',title:'Dinner',destination:'Lisbon',category:'dinner',startsAt:'2026-12-10',tickets:[{priceCents:0}]},{id:'b',title:'Concert',destination:'Paris',category:'concert',startsAt:'2026-12-11',tickets:[{priceCents:2000}]}];
 assert.equal(vm.runInContext("filterStudioEvents(records,{location:'lisbon',price:'free'}).length",ctx),1);
 assert.equal(vm.runInContext("filterStudioEvents(records,{location:'lisbon',price:'paid'}).length",ctx),0);

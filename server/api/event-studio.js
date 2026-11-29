@@ -61,7 +61,7 @@ export default async function handler(req,res){
  if(body.action==='save_studio'){
   if(!manage)return res.status(403).json({error:'Event organizer access required.'});
   if(body.expectedUpdatedAt&&body.expectedUpdatedAt!==event.updated_at)return res.status(409).json({error:'Another change was saved. Reload this event before saving again.'});
-  let studio;try{studio=normalizeEventStudio(body.studio,user.id,id);}catch(e){return res.status(400).json({error:e.message});}
+  let studio;try{const previous=event.settings?.eventStudio?.coverPath;const existingCover=previous&&body.studio?.coverPath===previous;studio=normalizeEventStudio(existingCover?{...body.studio,coverPath:''}:body.studio,user.id,id);if(existingCover)studio.coverPath=previous;}catch(e){return res.status(400).json({error:e.message});}
   const {budgetItems,checklist,research,...sharedStudio}=studio;
   const {data:rawSaved,error:updateError}=await supabase.rpc('save_event_studio',{p_event:id,p_expected:event.updated_at,p_shared:sharedStudio,p_private:{budgetItems,checklist,research}});
   const data=Array.isArray(rawSaved)?rawSaved[0]:rawSaved;
