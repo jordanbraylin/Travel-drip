@@ -1,7 +1,7 @@
-const CACHE_NAME = "traveldrip-v273";
+const CACHE_NAME = "traveldrip-v274";
 const APP_SHELL = [
-  "/wallet-studio.js?v=2",
-  "/wallet-studio.css?v=2",
+  "/wallet-studio.js?v=3",
+  "/wallet-studio.css?v=3",
   "/vendor/adventure-fredoka-600.ttf",
   "/trip-experiences.js?v=6",
   "/adventure-social.css?v=10",
@@ -51,7 +51,7 @@ const APP_SHELL = [
   "/trip-joy.js?v=6",
   "/trip-joy.css?v=1",
   "/trip-itinerary.js?v=4",
-  "/trip-workspaces.js?v=8",
+  "/trip-workspaces.js?v=9",
   "/journey-dashboard.js?v=12",
   "/discovery-studio.js?v=9",
   "/discovery-studio.css?v=3",

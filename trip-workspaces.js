@@ -138,7 +138,7 @@ function initializeWalletSplitter() {
   panel.querySelectorAll('[data-target="splitBill"], [data-wallet-section="splitBills"]').forEach((button) => {
     button.removeAttribute("data-target"); button.removeAttribute("data-wallet-section");
     button.dataset.workspaceAction = "";
-    button.addEventListener("click", () => { splitter.scrollIntoView({ behavior: document.documentElement.dataset.reduceMotion === "true" ? "auto" : "smooth", block: "start" }); form.elements.total.focus({ preventScroll: true }); });
+    button.addEventListener("click", () => { splitter.scrollIntoView({ behavior: document.documentElement.dataset.reduceMotion === "true" ? "auto" : "smooth", block: "start" }); splitter.querySelector('[name="total"]')?.focus({ preventScroll: true }); });
   });
 }
 
