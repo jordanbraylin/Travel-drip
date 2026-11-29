@@ -24,7 +24,7 @@ function tripItineraryEntries(trip, records = {}, userId = '') {
   };
   for (const row of rows('flights')) {
     const d=row.details||{},name=[row.airline,row.flight_number].filter(Boolean).join(' ')||'Flight';
-    const fields=[field('Airline',row.airline),field('Flight number',row.flight_number),field('Booking reference',row.provider_ref),field('Departure airport',row.departure_airport),field('Arrival airport',row.arrival_airport),field('Gate',d.gate),field('Terminal',d.terminal),field('Seat',d.seat),field('Baggage',d.baggage),field('Notes',d.notes)];
+    const fields=[field('Airline',row.airline),field('Flight number',row.flight_number),field('Booking reference',row.provider_ref||d.confirmation_number||d.booking_reference),field('Departure airport',row.departure_airport),field('Arrival airport',row.arrival_airport),field('Gate',d.gate),field('Terminal',d.terminal),field('Seat',d.seat),field('Baggage',d.baggage),field('Notes',d.notes)];
     if(d.boarding_time)add('flights',row,'boarding','flight','ticket',`Boarding · ${name}`,d.boarding_time,row.departure_airport,fields);
     add('flights',row,'departure','flight','plane-takeoff',`Depart · ${name}`,row.departs_at,[row.departure_airport,row.arrival_airport].filter(Boolean).join(' → '),fields);
     if(row.arrives_at)add('flights',row,'arrival','flight','plane-landing',`Arrive · ${name}`,row.arrives_at,row.arrival_airport,fields);
@@ -40,7 +40,7 @@ function tripItineraryEntries(trip, records = {}, userId = '') {
   }
   for (const row of rows('cruise_bookings')) {
     const name=[row.cruise_line,row.ship_name].filter(Boolean).join(' · ')||'Cruise';
-    const fields=[field('Cruise line',row.cruise_line),field('Ship',row.ship_name),field('Booking reference',row.booking_confirmation),field('Departure port',row.departure_port),field('Arrival port',row.arrival_port),field('Terminal',row.departure_terminal),field('Nights',row.number_of_nights)];
+    const fields=[field('Cruise line',row.cruise_line),field('Ship',row.ship_name),field('Booking reference',row.booking_confirmation),field('Departure port',row.departure_port),field('Arrival port',row.arrival_port),field('Terminal',row.departure_terminal),field('Nights',row.number_of_nights),field('Cabin',row.metadata?.cabin_number),field('Notes',row.metadata?.notes)];
     if(row.boarding_time)add('cruise_bookings',row,'boarding','cruise','ticket',`Board cruise · ${name}`,row.boarding_time,row.departure_port,fields);
     add('cruise_bookings',row,'sailing','cruise','ship',`Sail · ${name}`,row.metadata?.sailing_at||row.sailing_date,row.departure_port,fields);
     if(row.return_date)add('cruise_bookings',row,'return','cruise','anchor',`Cruise return · ${name}`,row.metadata?.return_at||row.return_date,row.arrival_port,fields);

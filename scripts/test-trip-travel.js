@@ -6,7 +6,7 @@ import handler from '../server/api/trip-travel.js';
 
 const base={tripId:'11111111-1111-4111-8111-111111111111',startsAt:'2026-11-01T12:00:00Z',endsAt:'2026-11-01T14:00:00Z',name:'Example Air',number:'123',from:'CLT',to:'JFK'};
 const flight=tripTravelRecord({...base,kind:'flight',user_id:'attacker',status:'confirmed',details:{admin:true},boardingAt:'2026-11-01T11:30:00Z',seat:'12A',gate:'B2'},'owner');
-assert.equal(flight.table,'flights');assert.equal(flight.record.user_id,'owner');assert.equal(flight.record.status,'saved');assert.equal(flight.record.details.admin,undefined);assert.equal(flight.record.details.seat,'12A');assert.equal(flight.record.details.boarding_time,'2026-11-01T11:30:00.000Z');
+assert.equal(flight.table,'flights');assert.equal(flight.record.user_id,'owner');assert.equal(flight.record.status,'saved');assert.equal(flight.record.details.admin,undefined);const referencedFlight=tripTravelRecord({...base,kind:'flight',reference:'QA-FLIGHT-REF'},'owner');assert.equal(referencedFlight.record.provider_ref,'QA-FLIGHT-REF');assert.equal(flight.record.details.seat,'12A');assert.equal(flight.record.details.boarding_time,'2026-11-01T11:30:00.000Z');
 const stay=tripTravelRecord({...base,kind:'stay',name:'Example Stay'},'owner');assert.equal(stay.table,'hotels');assert.equal(stay.record.visibility,'assigned_user');
 const ride=tripTravelRecord({...base,kind:'ride',name:'Example pickup'},'owner');assert.equal(ride.table,'transportation_records');assert.equal(ride.record.status,'planned');
 assert.throws(()=>tripTravelRecord({...base,kind:'flight',startsAt:'2026-02-30T12:00:00Z'},'owner'));

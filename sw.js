@@ -1,4 +1,4 @@
-const CACHE_NAME = "traveldrip-v269";
+const CACHE_NAME = "traveldrip-v270";
 const APP_SHELL = [
   "/vendor/adventure-fredoka-600.ttf",
   "/trip-experiences.js?v=6",
@@ -48,7 +48,7 @@ const APP_SHELL = [
   "/photo-feed.css?v=3",
   "/trip-joy.js?v=6",
   "/trip-joy.css?v=1",
-  "/trip-itinerary.js?v=3",
+  "/trip-itinerary.js?v=4",
   "/trip-workspaces.js?v=8",
   "/journey-dashboard.js?v=10",
   "/discovery-studio.js?v=9",

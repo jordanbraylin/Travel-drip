@@ -20,7 +20,7 @@ export function tripTravelRecord(body, userId) {
     const airline=text('name',120),flight=text('number',30),from=text('from',80),to=text('to',80),boarding=date('boardingAt');
     if(!airline||!flight||!from||!to)throw new Error('Add the airline, flight number, and both airports.');
     if(boarding&&boarding>starts)throw new Error('Boarding must not be after departure.');
-    return {table:'flights',record:{...base,airline,flight_number:flight,departure_airport:from,arrival_airport:to,departs_at:starts,arrives_at:ends,status:'saved',details:{...details,boarding_time:boarding,gate:text('gate',40),seat:text('seat',40)}}};
+    return {table:'flights',record:{...base,airline,flight_number:flight,departure_airport:from,arrival_airport:to,departs_at:starts,arrives_at:ends,status:'saved',provider_ref:details.confirmation_number,details:{...details,boarding_time:boarding,gate:text('gate',40),seat:text('seat',40)}}};
   }
   if(kind==='stay'){
     const name=text('name');if(!name)throw new Error('Add the name of your stay.');
