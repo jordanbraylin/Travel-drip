@@ -53,6 +53,7 @@ function tripItineraryEntries(trip, records = {}, userId = '') {
     const d=row.metadata||{};
     add('cruise_excursions',row,'excursion','activity','map-pinned',row.title||'Excursion',row.starts_at,row.meeting_location,[field('Meeting place',row.meeting_location),field('Ends',row.ends_at?joyDate(row.ends_at):null),field('Description',row.description),field('Booking reference',d.confirmation_number||d.booking_reference)]);
   }
+  for(const row of trip.settings?.eventStudio?.schedule||[]){add('event_schedule',{id:row.id||row.title,status:'planned'},'event','activity','calendar-days',row.title||'Event session',row.time,row.location,[field('Source','Saved event timeline')]);}
   return entries.sort((a,b)=>(a.date?.key||'9999').localeCompare(b.date?.key||'9999') || Number(b.date?.allDay||false)-Number(a.date?.allDay||false) || (a.date?.sort||0)-(b.date?.sort||0) || a.id.localeCompare(b.id));
 }
 

@@ -122,6 +122,10 @@ async function createEvent(response, supabase, user, body) {
   const details = getEventDetails(body);
   const modules = eventModules[eventType] || eventModules.special_event;
   const status = lifecycleStatuses.has(body.status) ? body.status : "draft";
+  const organizationId=body.organizationId||body.organization_id||null;
+  if(organizationId){const {data:role}=await supabase.from('organization_members').select('id').eq('organization_id',organizationId).eq('user_id',user.id).eq('status','active').in('role',['owner','admin']).maybeSingle();if(!role)return response.status(403).json({error:'Organization administrator access required.'});}
+  if(!['public','private','invite_only'].includes(body.privacy||'invite_only'))return response.status(400).json({error:'Choose a valid event visibility.'});
+  if((organizationId||['corporate_retreat','business_event'].includes(eventType))&&body.privacy==='public')return response.status(400).json({error:'Corporate events must retain private or invitation-only access.'});
 
   const { data: eventRecord, error } = await supabase
     .from("trips")
@@ -329,14 +333,18 @@ async function updateLifecycle(request, response, supabase, user, body) {
   };
   const status = lifecycleStatuses.has(statusByAction[action]) ? statusByAction[action] : null;
 
+  const {data:current,error:currentError}=await supabase.from('trips').select('*').eq('id',eventId).maybeSingle();
+  if(currentError||!current)return response.status(404).json({error:'Event not found.'});
   const updates = { updated_at: new Date().toISOString() };
+  if(body.privacy){if(!['public','private','invite_only'].includes(body.privacy))return response.status(400).json({error:'Choose a valid event visibility.'});if(body.privacy==='public'&&(current.organization_id||['corporate_retreat','business_event'].includes(current.trip_type)))return response.status(400).json({error:'Corporate events retain private access.'});updates.privacy=body.privacy;}
   if (body.title || body.name) updates.title = sanitizeText(body.title || body.name, "", 180);
   if (body.destination) updates.destination = sanitizeText(body.destination, "", 180);
   if (status) updates.status = status;
   if (body.eventDetails || body.event_details || body.description) {
     updates.settings = {
+      ...current.settings,
       eventPlanningVersion: 1,
-      eventDetails: getEventDetails(body)
+      eventDetails: {...current.settings?.eventDetails,...getEventDetails(body)}
     };
   }
 
@@ -356,6 +364,7 @@ async function updateLifecycle(request, response, supabase, user, body) {
   if (updates.title) eventUpdates.title = updates.title;
   if (updates.destination) eventUpdates.destination = updates.destination;
   if (updates.status) eventUpdates.status = updates.status;
+  if (updates.privacy) eventUpdates.privacy = updates.privacy;
   if (body.eventDetails || body.event_details || body.description) {
     const details = getEventDetails(body);
     eventUpdates.description = details.description;

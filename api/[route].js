@@ -1,3 +1,5 @@
+import eventStudio from '../server/api/event-studio.js';
+import eventDesignAi from '../server/api/event-design-ai.js';
 import clientEvents from '../server/api/client-events.js';
 import dreamTrips from '../server/api/dream-trips.js';
 import locationSuggestions from '../server/api/location-suggestions.js';
@@ -38,6 +40,8 @@ import weather from "../server/api/weather.js";
 import { applySecurityHeaders } from "../server/api/_security.js";
 
 const routes = Object.freeze({
+  "event-studio":eventStudio,
+  "event-design-ai":eventDesignAi,
   "client-events":clientEvents,
   "dream-trips":dreamTrips,
   "location-suggestions":locationSuggestions,

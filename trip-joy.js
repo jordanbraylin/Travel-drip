@@ -50,6 +50,7 @@ function joyEventCategory(type){
   return joyEventTypes.find(event=>event[0]===type)||[type,String(type||'Event').replaceAll('_',' ').replace(/^./,letter=>letter.toUpperCase()),'calendar-days','green'];
 }
 function renderJoyEvents(target){
+ if(typeof renderEventStudio==='function'){renderEventStudio(target);return;}
   if(target!=='eventsPanel'||document.body.classList.contains('corporate-employee-mode'))return;
   const panel=document.querySelector('#eventsPanel');panel.classList.add('has-joy-events');panel.classList.remove('is-account-empty','is-account-live');
   let hub=panel.querySelector('.joy-events-hub');if(!hub){hub=document.createElement('div');hub.className='joy-events-hub';panel.prepend(hub);}hub.replaceChildren();

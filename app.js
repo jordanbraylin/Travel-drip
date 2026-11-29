@@ -2240,6 +2240,7 @@ function resetAccountData() {
   savedReceiptTotals.splice(0);
   resetDiscoveryStudio();
   resetTripJoy();
+  if(typeof resetEventStudio==='function')resetEventStudio();
   resetPhotoFeed();
   state.profileFormUserId = "";
   resetQuickPlanningSession();
@@ -2415,6 +2416,7 @@ function renderAccountState(target = getTargetFromRoute()) {
 async function selectAccountTrip(tripId) {
   if (state.accountData.loading || !state.accountData.trips.some((trip) => trip.id === tripId)) return;
   resetTripJoy();
+  if(typeof resetEventStudio==='function')resetEventStudio();
   resetAccountData();
   state.activeTripId = tripId;
   sessionStorage.setItem("traveldripActiveTripId", tripId);
@@ -7921,7 +7923,15 @@ async function uploadMemoryFiles(files, action, postDetails = {}) {
   }
 }
 
+function initializeSharedDocumentInputs() {
+  if (document.getElementById('sharedDocumentInputs')) return;
+  const host=document.createElement('div');host.id='sharedDocumentInputs';host.hidden=true;
+  for(const id of ['tripDocumentInput','tripDocumentCameraInput','transportTicketInput','transportTicketCameraInput','receiptCameraInput']){const input=document.getElementById(id);if(input)host.append(input);}
+  document.body.append(host);
+}
+
 function wireLocalInteractions() {
+  initializeSharedDocumentInputs();
   moveTransportationWorkspace();
   initializeSimpleExperience();
   initializeAdventureSocial();
