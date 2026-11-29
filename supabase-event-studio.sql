@@ -40,7 +40,7 @@ begin
  insert into public.event_registrations(event_id,user_id,ticket_type,status) values(p_event,p_user,p_tier,registration_status)
  on conflict(event_id,user_id) do update set ticket_type=excluded.ticket_type,status=excluded.status,checked_in_at=null returning * into current_row;
  if registration_status='registered' then
- insert into public.trip_members(trip_id,user_id,role,status) values(p_event,p_user,'member','active') on conflict(trip_id,user_id) do nothing;
+ insert into public.trip_members(trip_id,user_id,role,status) values(p_event,p_user,'traveler','active') on conflict(trip_id,user_id) do nothing;
  insert into public.event_members(event_id,user_id,role,status) values(p_event,p_user,'attendee','active') on conflict(event_id,user_id) do nothing;
  end if;
  return current_row;
