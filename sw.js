@@ -1,6 +1,6 @@
-const CACHE_NAME = "traveldrip-v287";
+const CACHE_NAME = "traveldrip-v288";
 const APP_SHELL = [
-  "/wallet-studio.js?v=6",
+  "/wallet-studio.js?v=7",
   "/wallet-studio.css?v=5",
   "/vendor/adventure-fredoka-600.ttf",
   "/trip-experiences.js?v=6",
@@ -39,7 +39,7 @@ const APP_SHELL = [
   "/offline.html",
   "/styles.css?v=126",
   "/navigation.css?v=93",
-  "/app.js?v=132",
+  "/app.js?v=133",
   "/passport-book.js?v=1",
   "/passport-book.css?v=2",
   "/auth-workflows.js?v=4",
@@ -125,6 +125,22 @@ self.addEventListener("fetch", (event) => {
           return (await cache.match("/index.html")) || cache.match("/offline.html");
         })
     );
+    return;
+  }
+
+  // Code must revalidate before use. Query versions alone can retain stale
+  // assets during a deployment or in an existing browser HTTP cache.
+  if (request.destination === "script" || request.destination === "style" || /\.(?:js|css)$/.test(url.pathname)) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_NAME);
+      try {
+        const response = await fetch(request, { cache: "no-cache" });
+        if (response.ok && response.type === "basic") await cache.put(request, response.clone());
+        return response;
+      } catch {
+        return (await cache.match(request)) || Response.error();
+      }
+    })());
     return;
   }
 

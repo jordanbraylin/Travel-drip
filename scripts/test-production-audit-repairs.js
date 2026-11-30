@@ -41,3 +41,15 @@ console.log('Calendar export passed: real dated items, UTC time, escaped injecti
 
 assert.ok(app.includes('$$("#splitBill [data-split-mode]")'),'Legacy receipt handlers must not capture the new wallet controls');
 const wallet=await readFile(new URL('../wallet-studio.js',import.meta.url),'utf8');assert.ok(wallet.includes('document.querySelectorAll("#walletInlineSplitter [data-split-mode]")'));
+const workerSource=await readFile(new URL('../sw.js',import.meta.url),'utf8');
+const workerHandlers={},stored=new Map();let networkFails=false,networkCalls=0,networkCode='fresh repair';
+const cachedResponse=code=>({ok:true,type:'basic',code,clone(){return cachedResponse(this.code);}});
+const workerContext=vm.createContext({URL,Response,self:{location:{origin:'https://travel-drip.com'},addEventListener:(name,handler)=>workerHandlers[name]=handler},caches:{open:async()=>({match:async request=>stored.get(request.url),put:async(request,response)=>stored.set(request.url,response)})},fetch:async(request,options)=>{networkCalls++;assert.equal(options.cache,'no-cache');if(networkFails)throw new Error('offline');return cachedResponse(networkCode);}});
+vm.runInContext(workerSource,workerContext);
+const codeRequest={url:'https://travel-drip.com/app.js?v=133',method:'GET',destination:'script',mode:'cors',headers:{has:()=>false}};
+stored.set(codeRequest.url,cachedResponse('old cached code'));
+let delivered;workerHandlers.fetch({request:codeRequest,respondWith:p=>delivered=p});assert.equal((await delivered).code,'fresh repair');assert.equal(networkCalls,1);
+networkFails=true;workerHandlers.fetch({request:codeRequest,respondWith:p=>delivered=p});assert.equal((await delivered).code,'fresh repair','Offline mode keeps the last successful code');
+networkCalls=0;workerHandlers.fetch({request:{...codeRequest,url:'https://travel-drip.com/api/trips'},respondWith:()=>assert.fail('Private API must never use service-worker cache')});assert.equal(networkCalls,0);
+const deploymentConfig=JSON.parse(await readFile(new URL('../vercel.json',import.meta.url),'utf8'));assert.ok(!deploymentConfig.headers.some(rule=>rule.headers.some(header=>header.key==='Cache-Control'&&header.value.includes('immutable'))));
+console.log('Update delivery passed: stale code revalidates, successful code remains available offline, private APIs bypass cache.');
