@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFile} from 'node:fs/promises';
+import explore from '../server/api/explore.js';
+const originalFetch=globalThis.fetch;
+const previous={GOOGLE_PLACES_API_KEY:process.env.GOOGLE_PLACES_API_KEY,GOOGLE_MAPS_API_KEY:process.env.GOOGLE_MAPS_API_KEY};
+const response=()=>({headers:{},setHeader(k,v){this.headers[k]=v;},status(code){this.statusCode=code;return this;},json(body){this.body=body;}});
+try {
+  delete process.env.GOOGLE_PLACES_API_KEY;delete process.env.GOOGLE_MAPS_API_KEY;
+  globalThis.fetch=async url=>{assert.equal(new URL(url).origin,'https://en.wikipedia.org');return {ok:true,json:async()=>({query:{pages:{14:{pageid:14,title:'Verified destination reference',extract:'An actual upstream reference.',index:1}}}})};};
+  const empty=response();await explore({method:'GET',url:'/api/explore',headers:{}},empty);
+  assert.deepEqual(empty.body.results,[]);assert.equal(empty.body.liveAvailability,false);
+  const found=response();await explore({method:'GET',url:'/api/explore?destination=Auditville&category=food_and_restaurants&maxBudgetCents=100',headers:{}},found);
+  assert.equal(found.statusCode,200);assert.equal(found.body.category,'food');assert.equal(found.body.results[0].title,'Verified destination reference');
+  assert.equal(found.body.budgetFilterApplied,false);assert.equal(found.body.results[0].rating,undefined);assert.equal(found.body.results[0].priceCents,undefined);assert.equal(found.body.results[0].actions,undefined);
+  assert.equal(found.body.liveAvailability,false);assert.equal(found.body.provider,'in_app');
+  const denied=response();await explore({method:'POST',headers:{}},denied);assert.equal(denied.statusCode,405);
+} finally {globalThis.fetch=originalFetch;for(const [k,v]of Object.entries(previous))if(v===undefined)delete process.env[k];else process.env[k]=v;}
+const app=await readFile(new URL('../app.js',import.meta.url),'utf8');
+const code=app.slice(app.indexOf('function savedItineraryDays('),app.indexOf('function startLivePlanRotation('));
+const rows=[{starts_at:'2026-12-12T09:00:00',title:'Second day'},{starts_at:'2026-12-11T15:00:00',title:'Late first day'},{starts_at:'2026-12-11T08:00:00',title:'<img src=x onerror=alert(1)>',location_name:'<script>bad</script>'},{title:'Unscheduled'}];
+const elements={'#itinerary':{},'#builderCopy':{}};
+const context=vm.createContext({Date,Map,Number,String,state:{accountData:{records:{schedule_items:rows}}},$:s=>elements[s],document:{querySelector:()=>null},escapeHtml:s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')});
+vm.runInContext(code,context);
+const days=vm.runInContext('savedItineraryDays(state.accountData.records.schedule_items)',context);
+assert.equal(days.length,3);assert.equal(days[0].date,'2026-12-11');assert.equal(days[0].items[0].starts_at,'2026-12-11T08:00:00');assert.equal(days[2].date,'unscheduled');
+vm.runInContext('renderPlan(0)',context);assert.ok(elements['#itinerary'].innerHTML.includes('&lt;img'));assert.ok(!elements['#itinerary'].innerHTML.includes('<script>'));assert.ok(!elements['#itinerary'].innerHTML.includes('Second day'));
+vm.runInContext('renderPlan(1)',context);assert.ok(elements['#itinerary'].innerHTML.includes('Second day'));assert.ok(!elements['#itinerary'].innerHTML.includes('Late first day'));
+context.state.accountData.records={schedule_items:[]};vm.runInContext('renderPlan(0)',context);assert.equal(elements['#itinerary'].innerHTML,'');assert.match(elements['#builderCopy'].textContent,/No itinerary items saved/);
+console.log('Production audit regressions passed: no fabricated legacy discovery data or booking links, source-backed search, dated itinerary filtering, escaped user text, empty account reset.');

@@ -1039,17 +1039,48 @@ function escapeHtml(text) {
   }[char]));
 }
 
-function renderPlan(index) {
+function savedItineraryDays(records = []) {
+  const days = new Map();
+  for (const item of records) {
+    const timestamp = item.starts_at ? new Date(item.starts_at) : null;
+    const valid = timestamp && Number.isFinite(timestamp.getTime());
+    const key = valid ? [timestamp.getFullYear(), String(timestamp.getMonth()+1).padStart(2,"0"), String(timestamp.getDate()).padStart(2,"0")].join("-") : "unscheduled";
+    if (!days.has(key)) days.set(key, []);
+    days.get(key).push(item);
+  }
+  return [...days].sort(([a],[b])=>a.localeCompare(b)).map(([date,items])=>({date,items:items.sort((a,b)=>(Date.parse(a.starts_at)||0)-(Date.parse(b.starts_at)||0))}));
+}
+
+function renderPlan(index = 0) {
   const itinerary = $("#itinerary");
-  const builderCopy = $("#builderCopy");
   if (!itinerary) return;
-  itinerary.innerHTML = (plans[index] || []).map(([time, title, detail]) => `
+  const days = savedItineraryDays(state.accountData.records?.schedule_items || []);
+  const selected = Math.min(Math.max(Number(index)||0,0),Math.max(days.length-1,0));
+  const tabs = document.querySelector('#coastalAiItineraryBuilder [role="tablist"]');
+  if (tabs) {
+    tabs.replaceChildren();
+    days.forEach((day,i)=>{
+      const button=document.createElement("button");button.type="button";button.className=`tab${i===selected?" active":""}`;button.dataset.day=String(i);
+      button.textContent=day.date==='unscheduled'?'Unscheduled':new Date(`${day.date}T12:00:00`).toLocaleDateString(undefined,{month:'short',day:'numeric'});
+      button.setAttribute('role','tab');button.setAttribute('aria-selected',String(i===selected));button.setAttribute('aria-controls','itinerary');
+      button.tabIndex=i===selected?0:-1;
+      button.addEventListener('click',()=>renderPlan(i));
+      button.addEventListener('keydown',event=>{
+        const next=event.key==='ArrowRight'?(i+1)%days.length:event.key==='ArrowLeft'?(i+days.length-1)%days.length:event.key==='Home'?0:event.key==='End'?days.length-1:null;
+        if(next===null)return;event.preventDefault();renderPlan(next);tabs.querySelectorAll('button')[next]?.focus();
+      });
+      tabs.append(button);
+    });
+    tabs.hidden=!days.length;
+  }
+  itinerary.innerHTML = (days[selected]?.items || []).map(item=>`
     <div class="stop">
-      <time>${time}</time>
-      <div><strong>${title}</strong><span>${detail}</span></div>
+      <time>${escapeHtml(item.starts_at && Number.isFinite(Date.parse(item.starts_at)) ? new Date(item.starts_at).toLocaleString() : "Time not added")}</time>
+      <div><strong>${escapeHtml(item.title || "Itinerary item")}</strong><span>${escapeHtml(item.location_name || "")}</span></div>
     </div>
   `).join("");
-  if (builderCopy) builderCopy.textContent = dayCopy[index];
+  const builderCopy=$("#builderCopy");
+  if(builderCopy)builderCopy.textContent=days.length?`${days[selected].items.length} saved ${days[selected].items.length===1?'item':'items'} · ${days[selected].date==='unscheduled'?'Date to be added':new Date(`${days[selected].date}T12:00:00`).toLocaleDateString()}`:'No itinerary items saved. Build a plan or add an activity to your trip.';
 }
 
 function startLivePlanRotation() {
@@ -2256,6 +2287,7 @@ function resetAccountData() {
   state.activeTripId = "";
   state.accountData.records = {};
   state.accountData.moduleErrors = {};
+  renderPlan(0);
   transportRecords.splice(0);
   travelSmartSearchRecords.splice(0);
   sharedRideMembers.splice(0);
@@ -2405,6 +2437,7 @@ function renderAccountState(target = getTargetFromRoute()) {
   if (target === "adminPanel") renderWalletAccess();
   if (target === "letsPlan") renderPlanningStudio();
   renderPlanningPlay(target);
+  if (target === "exploreDrops") renderPlan(0);
   renderAdventureDashboard(target);
   renderTripExperiences(target);
   if (target === "socialHub") {
@@ -8012,13 +8045,6 @@ function wireLocalInteractions() {
     if (end.value && end.value < event.target.value) end.value = event.target.value;
   });
 
-  $$(".tab").forEach((button) => {
-    button.addEventListener("click", () => {
-      $$(".tab").forEach((tab) => tab.classList.remove("active"));
-      button.classList.add("active");
-      renderPlan(Number(button.dataset.day));
-    });
-  });
 
   $("#generateItineraryRefreshButton")?.addEventListener("click", () => {
     navigateSafely("aiTravelPlanner", { updateHistory: true });
