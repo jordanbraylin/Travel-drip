@@ -111,10 +111,14 @@ function renderTripExperiences(target){
 }
 
 // Minimal operational diagnostics: deliberately exclude all raw error details and identifiers.
-function reportExperienceError(kind){
+// Only the error type and the script file:line are sent (no message text, stack text or user data).
+function reportExperienceError(kind,detail={}){
  const route=location.pathname.split('/')[1]||'login';const allowed=['dashboard','planning','itinerary','explore','travel','transportation','wallet','chat','memories','events','account','login','register'];
  if(!/^https?:$/.test(location.protocol))return;
- fetch('/api/client-events',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind,route:allowed.includes(route)?route:'other'}),keepalive:true}).catch(()=>{});
+ const names=['TypeError','ReferenceError','SyntaxError','RangeError','Error'];
+ const name=names.includes(detail.name)?detail.name:'';
+ let where='';try{const file=String(detail.file||'').split('?')[0].split('/').pop();if(/^[\w.-]{1,60}$/.test(file)&&Number.isInteger(detail.line))where=`${file}:${detail.line}:${Number.isInteger(detail.col)?detail.col:0}`;}catch{}
+ fetch('/api/client-events',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind,route:allowed.includes(route)?route:'other',name,where}),keepalive:true}).catch(()=>{});
 }
-window.addEventListener('error',()=>reportExperienceError('runtime'));
-window.addEventListener('unhandledrejection',()=>reportExperienceError('promise'));
+window.addEventListener('error',(event)=>reportExperienceError('runtime',{name:event?.error?.name,file:event?.filename,line:event?.lineno,col:event?.colno}));
+window.addEventListener('unhandledrejection',(event)=>reportExperienceError('promise',{name:event?.reason?.name}));
