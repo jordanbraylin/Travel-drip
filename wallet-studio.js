@@ -167,7 +167,7 @@ function renderApprovedWalletParticipants(members,key) {
   if (!walletApprovedSplit || walletApprovedSplit.key===key) return;
   walletApprovedSplit={key,mode:"equal",members};
   const form=document.querySelector("#walletSplitForm"); form.reset(); form.querySelector("#walletCustomShares").replaceChildren(); form.querySelector("#walletSplitResult").replaceChildren();
-  document.querySelectorAll("[data-split-mode]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.splitMode==="equal")));
+  document.querySelectorAll("#walletInlineSplitter [data-split-mode]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.splitMode==="equal")));
   const people=form.querySelector("#walletSplitPeople"); people.replaceChildren();
   if (members.length) members.slice(0,50).forEach((m,index)=>{
     const label=walletNode("label","wallet-split-person"), box=document.createElement("input"); box.type="checkbox"; box.checked=true; box.value=m.user_id || String(index); box.dataset.walletPerson="";

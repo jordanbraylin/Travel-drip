@@ -1083,6 +1083,42 @@ function renderPlan(index = 0) {
   if(builderCopy)builderCopy.textContent=days.length?`${days[selected].items.length} saved ${days[selected].items.length===1?'item':'items'} · ${days[selected].date==='unscheduled'?'Date to be added':new Date(`${days[selected].date}T12:00:00`).toLocaleDateString()}`:'No itinerary items saved. Build a plan or add an activity to your trip.';
 }
 
+function buildSavedTripCalendar(items, tripId, now = new Date()) {
+  const stamp = value => new Date(value).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+  const text = value => String(value || "").replaceAll("\\", "\\\\").replace(/\r\n|\r|\n/g,"\\n").replaceAll(";","\\;").replaceAll(",","\\,");
+  const lines = ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Travel-Drip//Saved itinerary//EN","CALSCALE:GREGORIAN","METHOD:PUBLISH"];
+  for (const item of items) {
+    if (!item.starts_at || !Number.isFinite(Date.parse(item.starts_at))) continue;
+    lines.push("BEGIN:VEVENT",`UID:${encodeURIComponent(tripId)}-${encodeURIComponent(item.id)}@travel-drip.com`,`DTSTAMP:${stamp(now)}`,`DTSTART:${stamp(item.starts_at)}`);
+    if (item.ends_at && Date.parse(item.ends_at)>Date.parse(item.starts_at)) lines.push(`DTEND:${stamp(item.ends_at)}`);
+    lines.push(`SUMMARY:${text(item.title || 'Itinerary item')}`,`LOCATION:${text(item.location_name)}`,"END:VEVENT");
+  }
+  lines.push("END:VCALENDAR");
+  // Fold at 75 UTF-8 bytes, including the continuation space (RFC 5545).
+  return lines.map(line=>{
+    const encoder=new TextEncoder();let folded='',part='';
+    for(const char of line){if(encoder.encode(part+char).length>75){folded+=part+'\r\n';part=' ';}part+=char;}
+    return folded+part;
+  }).join("\r\n")+"\r\n";
+}
+
+function openSavedCalendarOptions(provider = "Calendar") {
+  const trip = state.session?.user ? state.accountData.activeTrip : null;
+  const items = (state.accountData.records?.schedule_items || []).filter(item=>item.starts_at && Number.isFinite(Date.parse(item.starts_at)));
+  const lines = ["Automatic calendar account sync is not connected. No calendar account has been linked.","You can import a saved itinerary file into Apple Calendar, Google Calendar, or Outlook. Later changes require a new export."];
+  if (!trip || !items.length) {
+    lines.push("Add dated itinerary items to a trip before exporting its calendar.");
+    joyDialog(`${provider} options`,lines);return;
+  }
+  const tripId=trip.id,userId=state.session.user.id;
+  lines.push(`${trip.title || 'Your trip'} · ${items.length} dated itinerary ${items.length===1?'item':'items'}. The file contains your saved titles, times, and locations.`);
+  joyDialog(`${provider} options`,lines,{label:'Download itinerary calendar',run:()=>{
+    if(state.session?.user?.id!==userId || state.accountData.activeTrip?.id!==tripId)return;
+    const blob=new Blob([buildSavedTripCalendar(items,tripId)],{type:'text/calendar;charset=utf-8'});
+    const link=document.createElement('a');const url=URL.createObjectURL(blob);link.href=url;link.download='travel-drip-itinerary.ics';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }});
+}
+
 function startLivePlanRotation() {
   const hero = $("#dashboardHome");
   const photo = $("#livePlanPhoto");
@@ -8457,9 +8493,9 @@ function wireLocalInteractions() {
     $("#billMessage").textContent = `${currency(bill.total)} was saved to Receipt history for this trip.`;
   });
 
-  $$("[data-split-mode]").forEach((button) => {
+  $$("#splitBill [data-split-mode]").forEach((button) => {
     button.addEventListener("click", () => {
-      $$("[data-split-mode]").forEach((modeButton) => modeButton.classList.remove("active"));
+      $$("#splitBill [data-split-mode]").forEach((modeButton) => modeButton.classList.remove("active"));
       button.classList.add("active");
       renderBillSplit();
       $("#billMessage").textContent = `${button.textContent} split preview updated for the dining group.`;
@@ -9208,12 +9244,7 @@ function wireLocalInteractions() {
   });
 
   $$("[data-calendar-provider]").forEach((button) => {
-    button.addEventListener("click", async () => {
-      const provider = button.dataset.calendarProvider;
-      $("#reservationReminderMessage").textContent = `${provider} sync prepared. Confirmed reservations and paid excursions can be added with update sync where supported.`;
-      addAuditEntry("Reservation calendar sync", `${provider} selected for reservation and excursion reminders.`);
-      await saveSyncedEvent("reservation_calendar_sync", { provider, updateSyncSupported: true });
-    });
+    button.addEventListener("click", () => openSavedCalendarOptions(button.dataset.calendarProvider));
   });
 
   [...$$("[data-reminder-offset]"), ...$$("[data-reminder-type-toggle]")].forEach((input) => {

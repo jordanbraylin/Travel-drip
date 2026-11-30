@@ -28,3 +28,16 @@ vm.runInContext('renderPlan(0)',context);assert.ok(elements['#itinerary'].innerH
 vm.runInContext('renderPlan(1)',context);assert.ok(elements['#itinerary'].innerHTML.includes('Second day'));assert.ok(!elements['#itinerary'].innerHTML.includes('Late first day'));
 context.state.accountData.records={schedule_items:[]};vm.runInContext('renderPlan(0)',context);assert.equal(elements['#itinerary'].innerHTML,'');assert.match(elements['#builderCopy'].textContent,/No itinerary items saved/);
 console.log('Production audit regressions passed: no fabricated legacy discovery data or booking links, source-backed search, dated itinerary filtering, escaped user text, empty account reset.');
+context.TextEncoder=TextEncoder;
+const calendar=vm.runInContext("buildSavedTripCalendar([{id:'one',starts_at:'2026-12-11T08:00:00Z',ends_at:'2026-12-11T09:00:00Z',title:'Lunch, friends; coffee\\nBEGIN:VEVENT',location_name:'Café '.repeat(35)},{id:'no-date',title:'Unscheduled'}],'trip',new Date('2026-11-30T10:00:00Z'))",context);
+assert.match(calendar,/DTSTART:20261211T080000Z/);assert.match(calendar,/DTEND:20261211T090000Z/);assert.match(calendar,/DTSTAMP:20261130T100000Z/);
+assert.equal(calendar.match(/^BEGIN:VEVENT\r$/gm).length,1,'User text must not inject extra events');
+assert.ok(calendar.includes('Lunch\\, friends\\; coffee\\nBEGIN:VEVENT'));
+for(const line of calendar.split('\r\n'))assert.ok(Buffer.byteLength(line)<=75,'Calendar lines must fold at 75 UTF-8 bytes');
+assert.ok(!calendar.includes('Unscheduled'));
+assert.match(app,/button.addEventListener\("click", \(\) => openSavedCalendarOptions/);
+assert.ok(!app.includes('sync prepared. Confirmed reservations'));
+console.log('Calendar export passed: real dated items, UTC time, escaped injection, UTF-8 folding, visible connection status.');
+
+assert.ok(app.includes('$$("#splitBill [data-split-mode]")'),'Legacy receipt handlers must not capture the new wallet controls');
+const wallet=await readFile(new URL('../wallet-studio.js',import.meta.url),'utf8');assert.ok(wallet.includes('document.querySelectorAll("#walletInlineSplitter [data-split-mode]")'));
