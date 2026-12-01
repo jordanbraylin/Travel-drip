@@ -4651,6 +4651,8 @@ function renderAiPlanner() {
   $("#aiPlannerSendButton").textContent = editing ? "Save answer" : "Send";
   $("#aiPlannerSendButton").disabled = !step;
   $("#aiPlannerFreeformInput").disabled = !step;
+  const composerRow = $("#aiPlannerFreeformInput").closest?.(".ai-planner-input-row");
+  if (composerRow) setVisibilityWithoutCssLeaks(composerRow, Boolean(step));
   $("#aiPlannerFreeformInput").placeholder = "Type your answer";
   $("#aiPlannerFreeformInput").setAttribute("aria-label", "Planning answer");
   setVisibilityWithoutCssLeaks($("#aiPlannerSkipButton"), Boolean(step));
