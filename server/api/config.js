@@ -1,3 +1,4 @@
+import {stripePublishable} from './_stripe-config.js';
 import { applySecurityHeaders } from "./_security.js";
 
 export default function handler(_request, response) {
@@ -10,7 +11,7 @@ export default function handler(_request, response) {
       || process.env.SUPABASE_PUBLISHABLE_KEY
       || process.env.SUPABASE_ANON_KEY
       || "",
-    stripePublishableKey: process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || "",
+    stripePublishableKey: stripePublishable(),
     vapidPublicKey: process.env.VAPID_PUBLIC_KEY || ""
   });
 }

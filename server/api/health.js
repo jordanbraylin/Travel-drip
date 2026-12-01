@@ -1,3 +1,4 @@
+import {stripeSecret} from './_stripe-config.js';
 import {walletFundingStatus} from './_wallet-funding.js';
 import {stripeEnvironment} from './_stripe-settlement.js';
 import { applySecurityHeaders } from "./_security.js";
@@ -22,7 +23,7 @@ export default function handler(_request, response) {
     appBaseUrlConfigured: Boolean(process.env.APP_BASE_URL)
   };
   const capabilityChecks = {
-    stripeSecretConfigured: Boolean(process.env.STRIPE_SECRET_KEY),
+    stripeSecretConfigured: Boolean(stripeSecret()),
     stripeWebhookConfigured: Boolean(process.env.STRIPE_WEBHOOK_SECRET)
   };
   const missingRequired = Object.entries(requiredChecks)

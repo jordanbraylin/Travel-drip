@@ -1,5 +1,6 @@
-export function stripeEnvironment(secret=process.env.STRIPE_SECRET_KEY){const match=/^(?:sk|rk)_(live|test)_/.exec(String(secret||''));return match?.[1]||'unknown';}
-export async function settleStripeCheckout(db,session,eventMode,secret=process.env.STRIPE_SECRET_KEY){
+import {stripeSecret} from './_stripe-config.js';
+export function stripeEnvironment(secret=stripeSecret()){const match=/^(?:sk|rk)_(live|test)_/.exec(String(secret||''));return match?.[1]||'unknown';}
+export async function settleStripeCheckout(db,session,eventMode,secret=stripeSecret()){
  const environment=stripeEnvironment(secret);
  if(environment==='test'&&(process.env.VERCEL_ENV==='production'||process.env.STRIPE_ALLOW_TEST_SETTLEMENT!=='true'))return {status:400,error:'Test payments cannot credit this wallet.'};
  if(environment==='unknown')return {status:503,error:'Stripe payment verification is not configured.'};

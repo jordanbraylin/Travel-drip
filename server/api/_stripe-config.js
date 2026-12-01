@@ -1,0 +1,8 @@
+export function stripeSecret(env=process.env){return String(env.VERCEL_ENV==='production'&&env.LIVE_STRIPE_SECRET_KEY?env.LIVE_STRIPE_SECRET_KEY:env.STRIPE_SECRET_KEY||'').trim();}
+export function stripePublishable(env=process.env){return String(env.VERCEL_ENV==='production'&&(env.NEXT_PUBLIC_LIVE_STRIPE_PUBLISHABLE_KEY||env.LIVE_STRIPE_PUBLISHABLE_KEY)?env.NEXT_PUBLIC_LIVE_STRIPE_PUBLISHABLE_KEY||env.LIVE_STRIPE_PUBLISHABLE_KEY:env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY||env.STRIPE_PUBLISHABLE_KEY||'').trim();}
+let accountCache=null;
+export async function verifyStripeAccount(env=process.env,dependencies={}){
+ const secret=stripeSecret(env);if(!/^(?:sk|rk)_live_/.test(secret))return {connected:false,chargesEnabled:false,payoutsEnabled:false,requiresAccountAction:true};
+ if(!dependencies.fetch&&accountCache?.secret===secret&&accountCache.expires>Date.now())return accountCache.result;
+ try{const response=await (dependencies.fetch||fetch)('https://api.stripe.com/v1/account',{headers:{Authorization:`Bearer ${secret}`},signal:AbortSignal.timeout(8000)});if(!response.ok)throw new Error('Stripe unavailable');const account=await response.json();if(!String(account.id||'').startsWith('acct_'))throw new Error('Invalid account');const result={connected:true,chargesEnabled:account.charges_enabled===true,payoutsEnabled:account.payouts_enabled===true,requiresAccountAction:Boolean(account.requirements?.currently_due?.length||account.requirements?.past_due?.length)};if(!dependencies.fetch)accountCache={secret,result,expires:Date.now()+60000};return result;}catch{return {connected:false,chargesEnabled:false,payoutsEnabled:false,requiresAccountAction:true};}
+}

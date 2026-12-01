@@ -1,3 +1,4 @@
+import {stripeSecret,verifyStripeAccount} from './_stripe-config.js';
 import {
   applySecurityHeaders,
   getRequestBody,
@@ -194,7 +195,7 @@ function accessPayload(context) {
 }
 
 async function stripeCheckout(request, contribution, context, amountCents, currency) {
-  const stripeSecret = String(process.env.STRIPE_SECRET_KEY || "").trim();
+  const stripeSecret = stripeSecret();
   const appUrl = configuredAppUrl(request);
   if (!walletFundingStatus().available || !stripeSecret || !appUrl) {
     const error = new Error(walletFundingStatus().message || "Secure payment configuration is incomplete.");
@@ -256,6 +257,7 @@ async function createContributionCheckout(request, response, supabase, user, bod
     response.status(400).json({ error: "amountCents must be an integer between 100 and 500000." });
     return;
   }
+  if(process.env.VERCEL_ENV==='production'){const provider=await verifyStripeAccount();if(!provider.connected||!provider.chargesEnabled){response.status(503).json({error:'The payment provider connection is not ready. No money has been moved.',code:'payment_provider_required'});return;}}
   const idempotencyKey = sanitizeText(body.idempotencyKey || body.idempotency_key, randomUUID(), 120);
   const currency = sanitizeText(context.wallet.currency, "USD", 12).toUpperCase();
 
@@ -478,7 +480,9 @@ export default async function handler(request, response) {
         response.status(404).json({ error: "No active trip membership was found." });
         return;
       }
-      response.status(200).json(accessPayload(context));
+      const access=accessPayload(context);
+      if(process.env.VERCEL_ENV==='production'&&access.fundingAvailable){const provider=await verifyStripeAccount();access.paymentConnection=provider;if(!provider.connected||!provider.chargesEnabled){access.fundingAvailable=false;access.canContribute=false;access.fundingMessage='Payments are temporarily unavailable while the payment provider connection is reviewed. No money has been moved.';}}
+      response.status(200).json(access);
       return;
     }
 

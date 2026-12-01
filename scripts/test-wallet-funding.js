@@ -31,3 +31,5 @@ console.log('Wallet funding passed: webhook requirement, no writes/payment start
 existing={id:'pending-without-url',user_id:user.id,amount_cents:1000,currency:'USD',status:'pending',metadata:{}};const previousInserts=inserts;res=await run();assert.equal(res.code,201);assert.equal(inserts,previousInserts,'Retry must reuse the pending contribution');
 
 assert.equal(walletFundingStatus({...configured,VERCEL_ENV:'production',STRIPE_SECRET_KEY:'sk_test_fixture'}).available,false,'A live site cannot fund wallets using test money');assert.equal(walletFundingStatus({...configured,VERCEL_ENV:'production',STRIPE_SECRET_KEY:'sk_live_fixture'}).available,true);
+
+assert.equal(walletFundingStatus({VERCEL_ENV:'production',STRIPE_SECRET_KEY:'sk_test_fixture',LIVE_STRIPE_SECRET_KEY:'sk_live_fixture',STRIPE_WEBHOOK_SECRET:'whsec_fixture',APP_BASE_URL:'https://travel-drip.com'}).available,true);
