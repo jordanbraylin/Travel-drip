@@ -1,3 +1,4 @@
+import {settleStripeCheckout} from '../server/api/_stripe-settlement.js';
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { applySecurityHeaders, createSupabaseAdminClient } from "../server/api/_security.js";
 import { dispatchQueuedNotifications } from "../server/api/_push-notifications.js";
@@ -78,30 +79,15 @@ export default async function handler(request, response) {
     return;
   }
 
-  const contributionId = session.metadata?.contribution_id || session.client_reference_id;
-  const tripId = session.metadata?.trip_id;
-  const amountCents = Number(session.amount_total);
-  if (!contributionId || !tripId || !Number.isInteger(amountCents) || amountCents < 1) {
-    response.status(400).json({ error: "Contribution metadata is incomplete" });
-    return;
+  // Other Checkout products on the same Stripe account are not wallet deposits.
+  if (!session.metadata?.contribution_id && !session.metadata?.trip_id) {
+    response.status(200).json({received:true,ignored:true});return;
   }
-
   const { client: supabase, error: configError } = createSupabaseAdminClient();
-  if (configError || !supabase) {
-    response.status(503).json({ error: configError || "Supabase server environment variables are not configured" });
-    return;
-  }
-
-  const { error } = await supabase.rpc("complete_trip_wallet_contribution", {
-    p_contribution_id: contributionId,
-    p_trip_id: tripId,
-    p_amount_cents: amountCents,
-    p_provider_ref: String(session.payment_intent || session.id)
-  });
-  if (error) {
-    response.status(500).json({ error: error.message });
-    return;
-  }
+  if (configError || !supabase) { response.status(503).json({error:"Payment storage is temporarily unavailable."});return; }
+  const settled=await settleStripeCheckout(supabase,session,event.livemode);
+  if(settled.status!==200){response.status(settled.status).json({error:settled.error});return;}
+  const {contributionId,tripId}=settled;
 
   let push = { enabled: false, sent: 0, checked: 0 };
   try {

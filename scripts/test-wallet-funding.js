@@ -11,7 +11,7 @@ const checkout=source.slice(source.indexOf('async function createContributionChe
 const user={id:'member-one'},trip={id:'trip-one',status:'draft',trip_type:'group_trip'},wallet={id:'wallet-one',status:'active',currency:'USD'};
 const body={tripId:trip.id,amountCents:1000,idempotencyKey:'attempt-one'};
 let ready=false,contextCalls=0,existing=null,existingError=null,filters=[],inserts=0,checkouts=0;
-const supabase={from(){const query={select(){return query;},eq(key,value){filters.push([key,value]);return query;},maybeSingle:async()=>({data:existing,error:existingError}),insert(){inserts++;return query;},single:async()=>({data:{id:'contribution-one',amount_cents:1000,currency:'USD',status:'pending'},error:null}),update(){return query;},then(resolve){return Promise.resolve(resolve({error:null}));}};return query;}};
+const supabase={from(){const query={select(){return query;},eq(key,value){filters.push([key,value]);return query;},in(){return query;},maybeSingle:async()=>({data:existing,error:existingError}),insert(){inserts++;return query;},single:async()=>({data:{id:'contribution-one',amount_cents:1000,currency:'USD',status:'pending'},error:null}),update(){return query;},then(resolve){return Promise.resolve(resolve({error:null}));}};return query;}};
 const context=vm.createContext({walletFundingStatus:()=>walletFundingStatus(ready?configured:{...configured,STRIPE_WEBHOOK_SECRET:''}),getTripContext:async()=>{contextCalls++;return {trip,wallet,role:'member'};},sanitizeText:(value,fallback)=>value||fallback,isFundingTrip:()=>true,walletDisplayName:()=> 'Friend Group Funds',moneyCents:value=>value,randomUUID:()=> 'attempt-one',accessPayload:()=>({canContribute:true}),stripeCheckout:async()=>{checkouts++;return {id:'session-one',url:'https://checkout.stripe.com/test-only'};},writeAuditLog:async()=>{},supabase,user,body});
 vm.runInContext(checkout,context);
 const run=async()=>{const res={status(code){this.code=code;return this;},json(body){this.body=body;}};context.res=res;await vm.runInContext('createContributionCheckout({},res,supabase,user,body)',context);return res;};
@@ -27,3 +27,5 @@ existing=null;existingError={message:'query failed'};res=await run();assert.equa
 existingError=null;res=await run();assert.equal(res.code,201);assert.equal(checkouts,1);assert.equal(inserts,1);
 assert.match(source,/funding\.available && isFundingTrip/);
 console.log('Wallet funding passed: webhook requirement, no writes/payment start while unconfigured, per-user idempotency, amount/currency checks, completed-payment guard, failed lookup and configured checkout fixture.');
+
+existing={id:'pending-without-url',user_id:user.id,amount_cents:1000,currency:'USD',status:'pending',metadata:{}};const previousInserts=inserts;res=await run();assert.equal(res.code,201);assert.equal(inserts,previousInserts,'Retry must reuse the pending contribution');

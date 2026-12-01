@@ -217,19 +217,21 @@ async function stripeCheckout(request, contribution, context, amountCents, curre
   form.set("metadata[trip_id]", context.trip.id);
   form.set("metadata[trip_wallet_id]", context.wallet.id);
   form.set("metadata[user_id]", context.userId);
+  form.set("metadata[travel_drip_wallet]", "true");
 
   const response = await fetch("https://api.stripe.com/v1/checkout/sessions", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${stripeSecret}`,
       "Content-Type": "application/x-www-form-urlencoded",
-      "Idempotency-Key": contribution.idempotency_key
+      "Idempotency-Key": `traveldrip-wallet-${contribution.id}`
     },
-    body: form
+    body: form,
+    signal: AbortSignal.timeout(15000)
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok || !result.url) {
-    const error = new Error(result?.error?.message || "Stripe Checkout could not be created.");
+    const error = new Error("Stripe Checkout could not be created. Please check the payment connection or retry.");
     error.code = "stripe_checkout_failed";
     throw error;
   }
@@ -281,7 +283,9 @@ async function createContributionCheckout(request, response, supabase, user, bod
     return;
   }
 
-  const { data: contribution, error: contributionError } = await supabase
+  let contribution = existing;
+  if (!contribution) {
+  const { data: inserted, error: contributionError } = await supabase
     .from("trip_wallet_contributions")
     .insert({
       trip_wallet_id: context.wallet.id,
@@ -305,10 +309,14 @@ async function createContributionCheckout(request, response, supabase, user, bod
     return;
   }
 
+  contribution = inserted;
+  }
+
   try {
     const checkout = await stripeCheckout(request, { ...contribution, idempotency_key: idempotencyKey }, { ...context, userId: user.id }, amountCents, currency);
     const metadata = { source: "trip_wallet_add_funds", createdByRole: context.role, checkoutSessionId: checkout.id, checkoutUrl: checkout.url };
-    await supabase.from("trip_wallet_contributions").update({ metadata, status: "processing" }).eq("id", contribution.id).eq("status", "pending");
+    const {error:saveError}=await supabase.from("trip_wallet_contributions").update({ metadata, status: "processing" }).eq("id", contribution.id).in("status",["pending","processing"]);
+    if(saveError){response.status(503).json({error:"Checkout details could not be saved. Retry this contribution; no payment has been made."});return;}
     await writeAuditLog(supabase, {
       actorUserId: user.id,
       tripId: context.trip.id,

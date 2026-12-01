@@ -1,3 +1,4 @@
+import {stripeEnvironment} from './_stripe-settlement.js';
 import { applySecurityHeaders } from "./_security.js";
 
 export default function handler(_request, response) {
@@ -102,6 +103,7 @@ export default function handler(_request, response) {
     paidAiEnabled: process.env.ALLOW_PAID_AI === 'true',
     freeGuidedPlanningAvailable: true,
     invitationAiConfigured: Boolean(process.env.ALLOW_PAID_AI === 'true' && process.env.OPENAI_API_KEY && process.env.OPENAI_MODEL),
+    stripeEnvironment: stripeEnvironment(),
     walletFundingConfigured: Boolean(
       capabilityChecks.stripeSecretConfigured
         && capabilityChecks.stripeWebhookConfigured
