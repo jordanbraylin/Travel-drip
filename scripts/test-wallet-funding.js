@@ -29,3 +29,5 @@ assert.match(source,/funding\.available && isFundingTrip/);
 console.log('Wallet funding passed: webhook requirement, no writes/payment start while unconfigured, per-user idempotency, amount/currency checks, completed-payment guard, failed lookup and configured checkout fixture.');
 
 existing={id:'pending-without-url',user_id:user.id,amount_cents:1000,currency:'USD',status:'pending',metadata:{}};const previousInserts=inserts;res=await run();assert.equal(res.code,201);assert.equal(inserts,previousInserts,'Retry must reuse the pending contribution');
+
+assert.equal(walletFundingStatus({...configured,VERCEL_ENV:'production',STRIPE_SECRET_KEY:'sk_test_fixture'}).available,false,'A live site cannot fund wallets using test money');assert.equal(walletFundingStatus({...configured,VERCEL_ENV:'production',STRIPE_SECRET_KEY:'sk_live_fixture'}).available,true);

@@ -2302,6 +2302,7 @@ function dashboardShouldShowBlankState() {
 }
 
 function resetAccountData() {
+  if (typeof resetPersonalConcierge === "function") resetPersonalConcierge();
   resetAdventureDashboard();
   resetTripExperiences();
   clearTimeout(tripRefreshTimer);
@@ -2474,6 +2475,7 @@ function renderAccountState(target = getTargetFromRoute()) {
   renderJoyEvents(target);
   if (target === "adminPanel") renderWalletAccess();
   if (target === "letsPlan") renderPlanningStudio();
+  if (target === "aiTravelPlanner" && typeof renderPersonalConcierge === "function") renderPersonalConcierge();
   renderPlanningPlay(target);
   if (target === "exploreDrops") renderPlan(0);
   renderAdventureDashboard(target);
@@ -4686,6 +4688,7 @@ function renderAiPlanner() {
   )).join("");
   if (typeof renderConciergeConversation === "function") renderConciergeConversation();
   if (typeof renderAiTripProposal === "function") renderAiTripProposal();
+  if (typeof renderPersonalConcierge === "function") renderPersonalConcierge();
 }
 
 function editAiPlannerAnswer(index) {

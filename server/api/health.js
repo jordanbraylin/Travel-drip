@@ -1,3 +1,4 @@
+import {walletFundingStatus} from './_wallet-funding.js';
 import {stripeEnvironment} from './_stripe-settlement.js';
 import { applySecurityHeaders } from "./_security.js";
 
@@ -61,7 +62,7 @@ export default function handler(_request, response) {
     geminiFreeConfigured: process.env.GEMINI_FREE_TIER_CONFIRMED === 'true' && Boolean(process.env.GEMINI_API_KEY)
   };
   const requiredFeatures = {
-    walletFunding: capabilityChecks.stripeSecretConfigured && capabilityChecks.stripeWebhookConfigured && requiredChecks.appBaseUrlConfigured,
+    walletFunding: walletFundingStatus().available,
     webSearch: true,
     flightTracking: optionalChecks.flightAwareConfigured,
     hotelAvailability: optionalChecks.amadeusHotelsConfigured,
@@ -104,10 +105,7 @@ export default function handler(_request, response) {
     freeGuidedPlanningAvailable: true,
     invitationAiConfigured: Boolean(process.env.ALLOW_PAID_AI === 'true' && process.env.OPENAI_API_KEY && process.env.OPENAI_MODEL),
     stripeEnvironment: stripeEnvironment(),
-    walletFundingConfigured: Boolean(
-      capabilityChecks.stripeSecretConfigured
-        && capabilityChecks.stripeWebhookConfigured
-        && process.env.APP_BASE_URL
-    )
+    walletFundingMissing: walletFundingStatus().missing,
+    walletFundingConfigured: walletFundingStatus().available
   });
 }

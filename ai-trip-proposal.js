@@ -1,7 +1,7 @@
 /* Proposals are suggestions; saving adds planned activities, never bookings. */
 let aiProposalRequest=0;
-function proposalAnswerKey(){return JSON.stringify(state.aiPlanner.answers);}
-function currentAiProposal(){const p=state.aiPlanner.proposal;return p&&p.ownerId===state.session?.user?.id&&p.answerKey===proposalAnswerKey()?p:null;}
+function proposalAnswerKey(answers=state.aiPlanner.answers){return JSON.stringify(Object.fromEntries(Object.entries(answers).sort(([a],[b])=>a.localeCompare(b))));}
+function currentAiProposal(){const p=state.aiPlanner.proposal;let key='';try{key=proposalAnswerKey(JSON.parse(p?.answerKey||'{}'));}catch{}return p&&p.ownerId===state.session?.user?.id&&key===proposalAnswerKey()?p:null;}
 function resetAiTripProposal(){aiProposalRequest++;delete state.aiPlanner.proposal;delete state.aiPlanner.generating;document.getElementById('aiProposalSaveDialog')?.close();}
 function proposalNode(tag,text,className=''){const n=document.createElement(tag);n.textContent=text||'';n.className=className;return n;}
 function renderAiTripProposal(){
@@ -52,7 +52,7 @@ function openAiProposalSave(){
  const result=await apiRequest('/api/trips',{method:'POST',body:JSON.stringify({title:form.elements.title.value,destination:p.destination,tripType:/solo/i.test(type)?'solo_trip':/cruise/i.test(type)?'cruise_vacation':/corporate/i.test(type)?'corporate_retreat':'group_trip',startsOn:start,endsOn:[end.getFullYear(),String(end.getMonth()+1).padStart(2,'0'),String(end.getDate()).padStart(2,'0')].join('-'),privacy:'invite_only'})});if(owner!==state.session?.user?.id)return;if(!result.trip?.id)throw new Error('The trip was not saved.');packet.createdTripId=result.trip.id;tripId=result.trip.id;saveAiPlannerState();}}
  const items=p.days.flatMap((day,i)=>day.activities.map((a,j)=>{const date=new Date(`${start}T${['09','14','18'][j]}:00:00`);date.setDate(date.getDate()+i);return {title:a.title,startsAt:date.toISOString(),location:p.destination,note:a.note,sourceUrl:a.sourceUrl};}));
  const result=await apiRequest('/api/ai-planner',{method:'POST',body:JSON.stringify({intent:'save_itinerary',tripId,proposalId:packet.id,title:p.title,destination:p.destination,items})});if(owner!==state.session?.user?.id)return;if(result.savedCount!==items.length)throw new Error('Save confirmation is incomplete. Retry without duplicating activities.');
- packet.savedTripId=tripId;saveAiPlannerState();dialog.close();await loadAccountData();await selectAccountTrip(tripId);navigateSafely('itineraryAlerts',{updateHistory:true});
+ packet.savedTripId=tripId;saveAiPlannerState();if(typeof rememberConciergeProposal==='function')await rememberConciergeProposal(packet).catch(()=>{});dialog.close();await loadAccountData();await selectAccountTrip(tripId);navigateSafely('itineraryAlerts',{updateHistory:true});
  }catch(error){if(owner===state.session?.user?.id)status.textContent=error.message;}finally{button.disabled=false;}});
  dialog.append(form);document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
 }
