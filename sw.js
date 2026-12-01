@@ -1,4 +1,4 @@
-const CACHE_NAME = "traveldrip-v295";
+const CACHE_NAME = "traveldrip-v296";
 const APP_SHELL = [
   "/wallet-studio.js?v=7",
   "/wallet-studio.css?v=5",
@@ -41,7 +41,7 @@ const APP_SHELL = [
   "/navigation.css?v=93",
   "/app.js?v=136",
   "/personal-concierge.js?v=3",
-  "/personal-concierge.css?v=1",
+  "/personal-concierge.css?v=2",
   "/ai-trip-proposal.js?v=5",
   "/ai-trip-proposal.css?v=1",
   "/passport-book.js?v=1",
