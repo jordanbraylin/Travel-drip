@@ -47,7 +47,7 @@ function tripItineraryEntries(trip, records = {}, userId = '') {
   }
   for (const row of rows('schedule_items')) {
     const d=row.details||{};
-    add('schedule_items',row,'activity','activity','calendar-days',row.title||'Planned activity',row.starts_at,row.location_name,[field('Address',row.location_address),field('Ends',row.ends_at?joyDate(row.ends_at):null),field('Booking reference',d.confirmation_number||d.booking_reference),field('Notes',d.notes||d.description)]);
+    add('schedule_items',row,'activity','activity','calendar-days',row.title||'Planned activity',row.starts_at,row.location_name,[field('Address',row.location_address),field('Ends',row.ends_at?joyDate(row.ends_at):null),field('Booking reference',d.confirmation_number||d.booking_reference),field('Notes',d.notes||d.note||d.description),field('Proposal',d.proposalTitle),field('Reference guide',d.sourceUrl)]);
   }
   for (const row of rows('cruise_excursions')) {
     const d=row.metadata||{};
@@ -79,7 +79,7 @@ function renderDetailedTripItinerary(workspace,trip) {
   const section=document.createElement('section');section.id='detailedTripItinerary';section.className='detailed-trip-itinerary';section.setAttribute('aria-labelledby','tripItineraryHeading');
   const header=document.createElement('header');header.append(joyText('p','EVERY PART OF YOUR ADVENTURE','eyebrow'),joyText('h3','Your day-by-day itinerary'));header.querySelector('h3').id='tripItineraryHeading';
   const timezone=Intl.DateTimeFormat().resolvedOptions().timeZone;
-  header.append(joyText('p',`Times shown in ${timezone}. Saved booking details, not live travel status.`,'itinerary-time-note'));section.append(header);
+  header.append(joyText('p',`Times shown in ${timezone}. Saved plans and booking details, not live travel status.`,'itinerary-time-note'));section.append(header);
   if(!trip){section.append(joyText('p','Create or select a saved trip to see its bookings and day-by-day plans.'));workspace.append(section);return;}
   const failed=['flights','hotels','transportation_records','cruise_bookings','cruise_excursions','schedule_items'].filter(table=>state.accountData.moduleErrors?.[table]);
   if(failed.length){const warning=joyText('p',`Some trip details could not load: ${failed.map(name=>({flights:'flights',hotels:'stays',transportation_records:'transportation',cruise_bookings:'cruises',cruise_excursions:'excursions',schedule_items:'activities'})[name]).join(', ')}.`,'itinerary-load-warning');warning.setAttribute('role','status');section.append(warning,workspaceButton('Refresh trip details',()=>loadAccountData()));}

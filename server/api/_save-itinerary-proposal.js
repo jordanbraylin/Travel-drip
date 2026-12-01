@@ -8,7 +8,7 @@ export function proposalScheduleRows(body,userId){
   if(!item.title||!item.startsAt||!Number.isFinite(Date.parse(item.startsAt)))throw new Error('Each activity needs a title and valid date.');
   const hex=createHash('sha256').update(`${userId}:${body.tripId}:${body.proposalId}:${index}`).digest('hex');
   const id=`${hex.slice(0,8)}-${hex.slice(8,12)}-4${hex.slice(13,16)}-a${hex.slice(17,20)}-${hex.slice(20,32)}`;
-  return {id,trip_id:body.tripId,created_by:userId,title:sanitizeText(item.title,'Proposed activity',160),item_type:'activity',starts_at:new Date(item.startsAt).toISOString(),location_name:sanitizeText(item.location||body.destination,'',180),visibility:'members',details:{status:'planned',source:'ai_trip_proposal',proposalId:body.proposalId,proposalTitle:sanitizeText(body.title,'Trip proposal',160),note:sanitizeText(item.note,'',1000),sourceUrl:/^https:\/\//.test(item.sourceUrl||'')?String(item.sourceUrl).slice(0,600):'',providerConfirmed:false}};
+  return {id,trip_id:body.tripId,created_by:userId,title:sanitizeText(item.title,'Proposed activity',160),item_type:'activity',starts_at:new Date(item.startsAt).toISOString(),location_name:sanitizeText(item.location||body.destination,'',180),visibility:'members',details:{status:'planned',source:'ai_trip_proposal',proposalId:body.proposalId,proposalTitle:sanitizeText(body.title,'Trip proposal',160),notes:sanitizeText(item.note,'',1000),sourceUrl:/^https:\/\//.test(item.sourceUrl||'')?String(item.sourceUrl).slice(0,600):'',providerConfirmed:false}};
  });
 }
 export async function saveItineraryProposal(req,res,body,dependencies={}){

@@ -31,3 +31,6 @@ assert.equal(models.length,4);assert.equal(models[0][3],'1 saved plan','Departur
 assert.equal(models[2][3],'2 saved plans');
 assert.match(source,/day.hidden=select.value/);assert.match(source,/trip\?\.id===state.activeTripId/);
 console.log('Detailed itinerary passed: trip isolation, all booking categories, date-only dates, undated plans, chronology, exact booking counts, assignments, references, and honest status labels.');
+
+context.proposalRecords={schedule_items:[{id:'proposal',trip_id:'a',title:'Museum',starts_at:'2027-01-01T09:00:00Z',details:{note:'Saved legacy proposal note',proposalTitle:'Trip idea',sourceUrl:'https://en.wikipedia.org/?curid=1'}}]};
+const proposalEntry=vm.runInContext('tripItineraryEntries(trip,proposalRecords,"me")[0]',context);assert.ok(proposalEntry.fields.some(([label,value])=>label==='Notes'&&value==='Saved legacy proposal note'));assert.ok(proposalEntry.fields.some(([label])=>label==='Reference guide'));
