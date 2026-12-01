@@ -10,12 +10,12 @@ assert.throws(()=>updateConciergeAnswers({},'',{destination:'SECRET {booking:123
 assert.equal(updateConciergeAnswers({},'',{pace:'Relaxed'}).pace,'Relaxed');
 const group=groupPreferenceSummary([{answers:{shared:true,interests:['Museums','Museums','Food and Dining'],budgetPerPersonUsd:900,pace:'Relaxed'}},{answers:{shared:true,interests:['Museums'],budgetPerPersonUsd:700,pace:'Active'}},{answers:{shared:false,interests:['Nightlife'],budgetPerPersonUsd:1}}]);
 assert.equal(group.participants,2);assert.deepEqual(group.commonInterests,['Museums']);assert.equal(group.budgetPerPersonUsd,700);assert.equal(group.interests[0].votes,2);assert.ok(!group.interests.some(x=>x.name==='Nightlife'));
-const records=new Map();let allowed=true,stale=false;
+const records=new Map();let allowed=true,stale=false,tripDestination='Paris, France';
 const db={from(table){const filters={};let columns='',write=null;
  const q={select(value){columns=value;return q;},eq(k,v){filters[k]=v;return q;},in(){return q;},contains(){return q;},limit(){return q;},update(row){write=row;return q;},upsert(row){write=row;return q;},
  async maybeSingle(){
   if(table==='trip_members')return {data:allowed&&filters.trip_id!==otherTrip?{role:'owner',status:'active'}:null};
-  if(table==='trips')return {data:{id:tripId,title:'Controlled Paris trip',destination:'Paris, France',starts_on:'2027-01-01',ends_on:'2027-01-03',trip_type:'group_trip'}};
+  if(table==='trips')return {data:{id:tripId,title:'Controlled Paris trip',destination:tripDestination,starts_on:'2027-01-01',ends_on:'2027-01-03',trip_type:'group_trip'}};
   if(write){assert.equal(write.user_id,user.id);if(stale)return {data:null};records.set(write.id,structuredClone(write));return {data:{id:write.id,updated_at:write.updated_at}};}
   const row=records.get(filters.id);if(row)assert.equal(row.user_id,filters.user_id);return {data:row||null};
  },async single(){return q.maybeSingle();},then(resolve,reject){return Promise.resolve(table==='trip_members'?{data:[{user_id:user.id}]}:table==='ai_travel_plans'?{data:[...records.values()].filter(r=>r.trip_id===filters.trip_id&&r.trip_type===filters.trip_type&&r.answers.shared===true)}:{data:[],count:0}).then(resolve,reject);}};return q;}};
@@ -23,8 +23,8 @@ const reply=()=>({status(code){this.code=code;return this;},json(body){this.body
 const request=async(body={},method='POST')=>{const r=reply();await conciergeRequest({method,url:'/api/concierge',body:{tripId,...body}},r,db,user,{discover:async()=>({excursions:[{title:'Public museum reference',description:'A sourced cultural stop',sourceUrl:'https://example.org/museum'}],restaurants:[{title:'Public museum reference',description:'A source fixture',sourceUrl:'https://example.org/market'}]})});return r;};
 let r=await request({},'GET');assert.equal(r.code,200);assert.equal(r.body.trip.id,tripId);assert.match(r.body.greeting,/Test/);assert.equal(r.body.group.participants,0);
 r=await request({message:'I like museums and street food, under $900 per person, 3 days, less walking'});assert.equal(r.code,200);assert.equal(r.body.messages.length,2);assert.equal(r.body.answers.pace,'Relaxed');assert.match(r.body.messages[1].text,/Public museum reference/);
-r=await request({},'GET');assert.equal(r.body.messages.length,2);assert.equal(r.body.answers.budget,'under $900 per person');
-const prefs={shared:false,interests:['Museums'],budgetPerPersonUsd:800,pace:'Relaxed'};await request({action:'preferences',preferences:prefs});r=await request({},'GET');assert.equal(r.body.ownPreferences.shared,false);assert.equal(r.body.group.participants,0);
+r=await request({},'GET');assert.equal(r.body.messages.length,2);assert.equal(r.body.answers.budget,'under $900 per person');tripDestination='Lisbon, Portugal';r=await request({},'GET');assert.equal(r.body.answers.destination,'Lisbon, Portugal','Trip edits refresh concierge context');tripDestination='Paris, France';
+const prefs={shared:false,interests:['Museums'],budgetPerPersonUsd:800,pace:'Relaxed'};await request({action:'preferences',preferences:prefs});r=await request({},'GET');assert.equal(r.body.ownPreferences.shared,false);assert.equal(r.body.answers.pace,'Relaxed');assert.equal(r.body.answers.budget,'Under $800 per person');assert.equal(r.body.group.participants,0);
 await request({action:'preferences',preferences:{...prefs,shared:true}});r=await request({},'GET');assert.equal(r.body.group.participants,1);assert.equal(r.body.group.budgetPerPersonUsd,800);
 assert.ok([...records.values()].filter(x=>x.trip_type==='concierge_preferences').every(x=>!x.answers.messages));
 r=await request({action:'save_proposal',proposal:{proposal:{days:[{title:'A day',activities:[]}]},savedTripId:otherTrip}});assert.equal(r.code,403);
