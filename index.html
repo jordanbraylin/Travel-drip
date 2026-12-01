@@ -76,6 +76,7 @@
   <link rel="stylesheet" href="wallet-studio.css?v=5">
   <link rel="stylesheet" href="event-studio.css?v=3">
   <link rel="stylesheet" href="travel-booking-search.css?v=1">
+  <link rel="stylesheet" href="ai-trip-proposal.css?v=1">
 </head>
 <body class="auth-initializing">
   <div class="loader" id="loader" aria-live="polite">
@@ -957,18 +958,18 @@
                 <span class="compliance-badge" id="aiPlannerEstimateBadge">Estimates only</span>
               </div>
               <div class="ai-trip-output-grid">
-                <article><span>Estimated cost</span><strong id="aiEstimatedCost">Budget not set</strong><small>Flights, hotel, food, rides, and activities estimated</small></article>
+                <article><span>Estimated cost</span><strong id="aiEstimatedCost">Budget not set</strong><small>Your target, not a verified quote</small></article>
                 <article><span>Travel window</span><strong id="aiTravelWindow">Flexible dates</strong><small>Choose dates that work for you</small></article>
                 <article><span>Travel style</span><strong id="aiTravelStyle">Not selected</strong><small>Savings, convenience, and fun</small></article>
                 <article><span>Trip mode</span><strong id="aiTripMode">Group-ready</strong><small>Invites, polls, wallet, and shared itinerary</small></article>
               </div>
               <div class="ai-itinerary-preview" id="aiItineraryPreview"></div>
               <div class="ai-planner-actions">
-                <button class="primary-button" type="button" id="aiCreateTripButton">Create Trip</button>
-                <button class="ghost-button" type="button" id="aiSaveProgressButton">Save Progress</button>
+                <button class="primary-button" type="button" id="aiCreateTripButton">Save itinerary to a trip</button>
+                <button class="ghost-button" type="button" id="aiSaveProgressButton">Save on this device</button>
                 <button class="ghost-button" type="button" id="aiRegenerateButton">Regenerate Itinerary</button>
                 <button class="ghost-button" type="button" id="aiShareTripButton">Share Trip</button>
-                <button class="ghost-button" type="button" id="aiExportButton">Export PDF</button>
+                <button class="ghost-button" type="button" id="aiExportButton">Download trip idea</button>
                 <button class="ghost-button" type="button" id="aiCalendarButton">Add to Calendar</button>
               </div>
               <section class="ai-external-research" aria-label="Destination research">
@@ -4721,6 +4722,7 @@
   <script defer src="trip-experiences.js?v=6"></script>
   <script defer src="adventure-social.js?v=7"></script>
   <script defer src="wallet-studio.js?v=7"></script>
-  <script defer src="app.js?v=133"></script>
+  <script defer src="ai-trip-proposal.js?v=1"></script>
+  <script defer src="app.js?v=134"></script>
 </body>
 </html>

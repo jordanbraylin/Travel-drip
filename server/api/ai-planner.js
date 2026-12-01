@@ -1,3 +1,5 @@
+import {createItineraryProposal} from './_itinerary-proposal.js';
+import {saveItineraryProposal} from './_save-itinerary-proposal.js';
 import {takeSearchSlot} from './_search-store.js';
 import {
   applySecurityHeaders,
@@ -37,6 +39,12 @@ export default async function handler(request, response) {
   }
 
   const body = getRequestBody(request);
+  if (body.intent === 'save_itinerary') return saveItineraryProposal(request,response,body);
+  if (body.intent === 'itinerary') {
+    if(!await takeSearchSlot(request,response,'itinerary-proposal',6))return;
+    try { return response.status(200).json(await createItineraryProposal(body.answers || {})); }
+    catch(error) { return response.status(error.status || 503).json({error:error.status===400?error.message:'Your trip idea could not be generated. Please try again.',code:'proposal_unavailable'}); }
+  }
   if (process.env.ALLOW_PAID_AI !== 'true') {
     if(!await takeSearchSlot(request,response,'ai-research',20))return;
     try { return response.status(200).json(await freePlanner(body)); }

@@ -14,7 +14,7 @@ const storage = new Map();
 const state = { aiPlanner: { step: 0, answers: {} } };
 const context = {
   state, $: element,
-  sessionStorage: { setItem: (key, value) => storage.set(key, value) },
+  sessionStorage: { setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) },
   escapeHtml: (value) => String(value).replaceAll("<", "&lt;").replaceAll('"', "&quot;"),
   setVisibilityWithoutCssLeaks: (el, visible) => { el.hidden = !visible; }
 };

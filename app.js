@@ -113,7 +113,8 @@ const state = {
   },
   aiPlanner: {
     step: Number(sessionStorage.getItem("traveldripAiPlannerStep") || 0),
-    answers: parseJson(sessionStorage.getItem("traveldripAiPlannerAnswers"), {})
+    answers: parseJson(sessionStorage.getItem("traveldripAiPlannerAnswers"), {}),
+    proposal: parseJson(sessionStorage.getItem("traveldripAiTripProposal"), null)
   },
   liveSearch: {
     exploreResults: [],
@@ -2345,7 +2346,8 @@ function scopeBrowserStateToAuthenticatedUser(userId) {
   [
     "traveldripActiveTripId",
     "traveldripAiPlannerAnswers",
-    "traveldripAiPlannerStep"
+    "traveldripAiPlannerStep",
+    "traveldripAiTripProposal"
   ].forEach((key) => sessionStorage.removeItem(key));
   [
     "traveldripEventInviteDraft",
@@ -4596,6 +4598,8 @@ function showDestinationExploreDetail(destinationId, action = "overview") {
 function saveAiPlannerState() {
   sessionStorage.setItem("traveldripAiPlannerStep", String(state.aiPlanner.step));
   sessionStorage.setItem("traveldripAiPlannerAnswers", JSON.stringify(state.aiPlanner.answers));
+  if (state.aiPlanner.proposal) sessionStorage.setItem("traveldripAiTripProposal", JSON.stringify(state.aiPlanner.proposal));
+  else sessionStorage.removeItem("traveldripAiTripProposal");
 }
 
 function getAiPlannerTripMode() {
@@ -4607,6 +4611,8 @@ function getAiPlannerTripMode() {
 }
 
 function getAiPlannerPlan() {
+  const generated = typeof currentAiProposal === "function" ? currentAiProposal() : null;
+  if (generated) { const p=generated.proposal; return {title:p.title,summary:p.summary,cost:p.budget,window:p.dates,style:p.preferences.interests.join(', ')||'Local discoveries',mode:getAiPlannerTripMode(),days:p.days.map(day=>[day.title,...day.activities.map(a=>`${a.period}: ${a.title}`)].join(' · '))}; }
   const answers = state.aiPlanner.answers;
   const tripType = answers.tripType || "Group Vacation";
   const destination = answers.destination || "Destination not selected";
@@ -4638,7 +4644,7 @@ function renderAiPlanner() {
   state.aiPlanner.step = Math.max(0, Math.min(Number(state.aiPlanner.step) || 0, aiPlannerSteps.length));
   const editing = Number.isInteger(state.aiPlanner.editingStep);
   const step = aiPlannerSteps[editing ? state.aiPlanner.editingStep : state.aiPlanner.step];
-  $("#aiPlannerQuestion").textContent = step ? step.question : "Your preferences are collected. Use live research to request a plan.";
+  $("#aiPlannerQuestion").textContent = step ? step.question : "Your preferences are collected. Build your trip idea below.";
   $("#aiPlannerReplies").innerHTML = (step?.options || []).map((option) => (
     `<button type="button" data-ai-answer="${escapeHtml(option)}">${escapeHtml(option)}</button>`
   )).join("");
@@ -4677,6 +4683,7 @@ function renderAiPlanner() {
     `<div><span>Day ${index + 1}</span><strong>${escapeHtml(day)}</strong><small>${index === 0 ? "Estimated until flights, lodging, and reservations are confirmed." : "Editable, removable, and regeneratable before saving."}</small></div>`
   )).join("");
   if (typeof renderConciergeConversation === "function") renderConciergeConversation();
+  if (typeof renderAiTripProposal === "function") renderAiTripProposal();
 }
 
 function editAiPlannerAnswer(index) {
@@ -4693,6 +4700,7 @@ async function answerAiPlanner(value, skip = false) {
   const editing = Number.isInteger(state.aiPlanner.editingStep);
   const step = aiPlannerSteps[editing ? state.aiPlanner.editingStep : state.aiPlanner.step];
   if (!step) return;
+  if (typeof resetAiTripProposal === "function") resetAiTripProposal();
   state.aiPlanner.answers[step.key] = skip ? null : answer.slice(0, 1000);
   if (!editing) state.aiPlanner.step = Math.min(state.aiPlanner.step + 1, aiPlannerSteps.length);
   delete state.aiPlanner.editingStep;
@@ -4701,6 +4709,7 @@ async function answerAiPlanner(value, skip = false) {
   renderAiPlanner();
   $("#aiPlannerStatus").textContent = skip ? "Question skipped." : editing ? "Answer updated. Your other answers are unchanged." : "Answer saved.";
   // Do not include potentially sensitive answers in automatic activity events.
+  if (!editing && state.aiPlanner.step === aiPlannerSteps.length && typeof generateAiTripProposal === "function") await generateAiTripProposal();
 }
 
 async function handleExploreAction(action, itemId) {
@@ -6847,6 +6856,9 @@ async function endGuestAccess() {
 }
 
 async function signOut() {
+  resetAiTripProposal();
+  state.aiPlanner = { step: 0, answers: {} };
+  saveAiPlannerState();
   if (state.supabase) {
     const result = await state.supabase.auth.signOut().catch((error) => ({ error }));
     if (result?.error) await state.supabase.auth.signOut({ scope: "local" }).catch(() => {});
@@ -10857,6 +10869,7 @@ function wireLocalInteractions() {
     $("#aiPlannerSendButton")?.click();
   });
   $("#aiPlannerDeleteMemoryButton")?.addEventListener("click", async () => {
+    resetAiTripProposal();
     state.aiPlanner = { step: 0, answers: {} };
     saveAiPlannerState();
     $("#aiPlannerTranscript").innerHTML = "";
@@ -10865,24 +10878,12 @@ function wireLocalInteractions() {
     addAuditEntry("AI planner memory deleted", "Planning session answers were cleared from this device session.");
     await saveSyncedEvent("ai_planner_memory_deleted", { userControlled: true });
   });
-  $("#aiSaveProgressButton")?.addEventListener("click", async () => {
+  $("#aiSaveProgressButton")?.addEventListener("click", () => {
     saveAiPlannerState();
-    $("#aiPlannerStatus").textContent = "Progress saved. Continue Planning will reopen this draft with your answers intact.";
-    addAuditEntry("AI planner progress saved", `${Object.keys(state.aiPlanner.answers).length} answer(s) preserved.`);
-    await saveSyncedEvent("ai_planner_progress_saved", { answers: state.aiPlanner.answers });
+    $("#aiPlannerStatus").textContent = "Your answers and proposal are saved on this device for this account. Save the itinerary to a trip to sync its planned activities.";
   });
-  $("#aiRegenerateButton")?.addEventListener("click", async () => {
-    const plan = getAiPlannerPlan();
-    $("#aiItineraryPreview").insertAdjacentHTML("beforeend", `<div><span>Alt option</span><strong>${escapeHtml(plan.mode)} refresh with more free time</strong><small>Regenerated section only; original answers remain saved.</small></div>`);
-    $("#aiPlannerStatus").textContent = "Itinerary regenerated with the current answers. You can keep editing before creating the trip.";
-    await saveSyncedEvent("ai_planner_regenerated", { tripMode: plan.mode });
-  });
-  $("#aiCreateTripButton")?.addEventListener("click", async () => {
-    $("#aiPlannerStatus").textContent = "Generated plan handed to guided trip creation. Confirm trip type, dates, travelers, and budget before saving.";
-    addAuditEntry("AI-generated trip started", getAiPlannerPlan().title);
-    await saveSyncedEvent("ai_planner_create_trip", { plan: getAiPlannerPlan(), estimatesOnly: true });
-    renderRoute("tripsPanel", { updateHistory: true });
-  });
+  $("#aiRegenerateButton")?.addEventListener("click", () => generateAiTripProposal());
+  $("#aiCreateTripButton")?.addEventListener("click", openAiProposalSave);
 
   $$("[data-plan-type]").forEach((button) => {
     button.addEventListener("click", () => {
@@ -10998,15 +10999,15 @@ function wireLocalInteractions() {
     });
   });
   $("#aiShareTripButton")?.addEventListener("click", async () => {
-    $("#aiPlannerStatus").textContent = "Share workflow opened with invited travelers and coworkers. Nothing is shared without approval.";
-    addAuditEntry("AI planner share opened", "Draft itinerary sharing prepared with privacy controls.");
-    await saveSyncedEvent("ai_planner_share_opened", { privacyControlled: true });
+    const proposal=currentAiProposal();
+    if (!proposal?.savedTripId) { openAiProposalSave(); return; }
+    await selectAccountTrip(proposal.savedTripId);openTripInviteDialog();
   });
-  $("#aiExportButton")?.addEventListener("click", async () => {
-    $("#aiPlannerStatus").textContent = "PDF export is not configured. No export was created.";
-  });
-  $("#aiCalendarButton")?.addEventListener("click", async () => {
-    $("#aiPlannerStatus").textContent = "Calendar sync is not connected. No calendar event was created.";
+  $("#aiExportButton")?.addEventListener("click", exportAiProposal);
+  $("#aiCalendarButton")?.addEventListener("click", () => {
+    const proposal=currentAiProposal();
+    if (!proposal?.savedTripId || state.accountData.activeTrip?.id!==proposal.savedTripId) { openAiProposalSave();return; }
+    openSavedCalendarOptions('Itinerary calendar');
   });
   $$("[data-oauth-provider]").forEach((button) => {
     button.addEventListener("click", () => signInWithOAuth(button.dataset.oauthProvider));
