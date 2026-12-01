@@ -10,6 +10,7 @@ function renderAiTripProposal(){
  const packet=currentAiProposal(),busy=Boolean(state.aiPlanner.generating);const button=workspaceButton(busy?'Building your trip idea…':packet?'Refresh my trip idea':'Build my trip idea',()=>generateAiTripProposal(),true);button.disabled=busy;host.append(button);
  if(busy){host.append(proposalNode('p','Matching your selections with destination guides. This may take a few moments.'));return;}
  if(!packet)return;
+ const restoredStatus=document.getElementById('aiPlannerStatus');if(restoredStatus?.textContent.startsWith('No planning session saved'))restoredStatus.textContent='Your saved trip idea is ready. Review it or refresh it below.';
  const p=packet.proposal;host.append(proposalNode('small',packet.sourceLabel),proposalNode('h3',p.title),proposalNode('p',p.summary));
  if(!packet.generated)host.append(proposalNode('p','Generative AI is temporarily unavailable. This guided proposal still uses your selections; you can retry AI.','small'));
  for(const [i,day]of p.days.entries()){const card=proposalNode('article','','ai-proposal-day');card.append(proposalNode('h4',`Day ${i+1} · ${day.title.replace(/^Day\s+\d+\s*[:·-]?\s*/i,'')}`));for(const a of day.activities){const block=proposalNode('div');block.append(proposalNode('strong',`${a.period} · ${a.title}`),proposalNode('p',a.note));if(a.sourceUrl){const link=proposalNode('a','Reference guide');link.href=a.sourceUrl;link.target='_blank';link.rel='noopener noreferrer';block.append(link);}card.append(block);}host.append(card);}
