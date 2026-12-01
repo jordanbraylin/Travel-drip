@@ -3,10 +3,10 @@ let personalConcierge={key:'',data:null,pending:false,generation:0};
 function resetPersonalConcierge(){personalConcierge={key:'',data:null,pending:false,generation:personalConcierge.generation+1};document.getElementById('conciergePreferencesDialog')?.close();}
 function personalKey(){return `${state.session?.user?.id||''}:${state.accountData.activeTrip?.id||''}`;}
 function personalNode(tag,text='',className=''){const n=document.createElement(tag);n.textContent=text;n.className=className;return n;}
-function setPersonalMode(mode){const shell=document.querySelector('.concierge-layout');if(!shell)return;shell.dataset.conciergeMode=mode==='guided'?'guided':'natural';shell.querySelectorAll('[data-personal-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.personalMode===shell.dataset.conciergeMode)));if(mode==='guided')setConciergeView('conversation');}
+function setPersonalMode(mode){const shell=document.querySelector('.concierge-layout');if(!shell)return;shell.dataset.conciergeMode=mode==='guided'?'guided':'natural';shell.querySelectorAll('[data-personal-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.personalMode===shell.dataset.conciergeMode)));if(mode==='guided'){setConciergeView('conversation');renderConciergeConversation();}}
 function initializePersonalConcierge(){
  const shell=document.querySelector('.concierge-layout'),thread=document.getElementById('conciergeThread');if(!shell||!thread||shell.dataset.personalInitialized)return;
- shell.dataset.personalInitialized='true';shell.dataset.conciergeMode='natural';
+ shell.dataset.personalInitialized='true';shell.dataset.conciergeMode='natural';document.getElementById('aiPlannerStartButton')?.addEventListener('click',()=>{if(shell.dataset.conciergeMode==='natural')document.getElementById('personalConciergeInput')?.focus();});
  const switcher=personalNode('div','','personal-mode-switch');switcher.setAttribute('role','group');switcher.setAttribute('aria-label','Concierge style');
  for(const [mode,label]of [['natural','Concierge chat'],['guided','Guided questions']]){const b=workspaceButton(label,()=>{setPersonalMode(mode);renderPersonalConcierge();});b.dataset.personalMode=mode;b.setAttribute('aria-pressed',String(mode==='natural'));switcher.append(b);}shell.querySelector('.concierge-chat-header').append(switcher);
  const guided=document.getElementById('aiPlannerFreeformInput')?.closest('.ai-planner-input-row');if(guided){const wrapper=personalNode('div','','guided-composer-wrapper');guided.before(wrapper);wrapper.append(guided);}
