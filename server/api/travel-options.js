@@ -1,3 +1,4 @@
+import {costRecoveryFee} from './_duffel.js';
 import {applySecurityHeaders,getRequestBody,methodNotAllowed,requireAuthenticatedUser,requireTripRole,sanitizeText} from './_security.js';
 import {takeSearchSlot} from './_search-store.js';
 const uuid=x=>typeof x==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(x);
@@ -6,7 +7,8 @@ export function cleanTravelOption(raw){
  if(!raw||!['flight','hotel'].includes(raw.kind)||!raw.id)throw new Error('Choose a flight or hotel option.');
  if(!['test','production'].includes(raw.mode))throw new Error('The option has no provider environment.');
  const total=String(raw.total??raw.price??'');if(!/^\d{1,9}(\.\d{1,3})?$/.test(total)||!Intl.supportedValuesOf('currency').includes(raw.currency))throw new Error('The option has an invalid amount or currency.');
- const option={id:text(raw.id,200),kind:raw.kind,provider:'amadeus',mode:raw.mode,total,currency:raw.currency,providerConfirmed:false,bookingAvailable:false,checkedAt:text(raw.checkedAt||raw.lastUpdated,40)};
+ const option={id:text(raw.id,200),kind:raw.kind,provider:raw.provider==='duffel'?'duffel':'amadeus',mode:raw.mode,total,currency:raw.currency,providerConfirmed:false,bookingAvailable:false,checkedAt:text(raw.checkedAt||raw.lastUpdated,40)};
+ if(option.provider==='duffel'){option.bookingFee=costRecoveryFee(total,raw.currency,raw.kind);option.displayTotal=option.bookingFee.total||total;option.expiresAt=text(raw.expiresAt,40);}
  if(raw.kind==='flight'){
  option.itineraries=(raw.itineraries||[]).slice(0,2).map(i=>({duration:text(i.duration,30),stops:Math.max(0,Math.min(10,Number(i.stops)||0)),segments:(i.segments||[]).slice(0,6).map(s=>Object.fromEntries(['origin','destination','departureAt','arrivalAt','departureTerminal','arrivalTerminal','carrier','airline','number','duration','aircraft'].map(k=>[k,text(s[k],120)])))}));
  if(!option.itineraries.length||!option.itineraries[0].segments.length)throw new Error('The option has no flight itinerary.');

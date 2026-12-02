@@ -1,3 +1,4 @@
+import {duffelConfig,searchDuffelHotels,duffelSearchUser} from './_duffel.js';
 import {amadeusEnvironment,amadeusToken as getAmadeusToken,amadeusGet} from './_amadeus.js';
 import {takeSearchSlot} from './_search-store.js';
 import {
@@ -97,6 +98,7 @@ export default async function handler(request, response) {
     response.status(400).json({ error: "Check-out must be after check-in.", code: "invalid_date_range" });
     return;
   }
+  if(duffelConfig().configured){const user=await duffelSearchUser(request,response);if(!user)return;try{return response.status(200).json(await searchDuffelHotels({latitude:hasCoordinates?latitude:null,longitude:hasCoordinates?longitude:null,checkInDate,checkOutDate,adults:Number(adults)},user.id));}catch(error){return response.status(error.status||502).json({error:error.message,code:error.code||'provider_unavailable',provider:'duffel'});}}
   if (!clientId || !clientSecret) {
     response.status(503).json({
       error: "Live hotel availability is not configured.",

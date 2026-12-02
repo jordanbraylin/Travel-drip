@@ -1,3 +1,4 @@
+import {duffelConfig} from './_duffel.js';
 import {stripeSecret} from './_stripe-config.js';
 import {walletFundingStatus} from './_wallet-funding.js';
 import {stripeEnvironment} from './_stripe-settlement.js';
@@ -56,6 +57,10 @@ export default function handler(_request, response) {
     ghlWorkflowConfigured: Boolean(process.env.GHL_DEFAULT_WORKFLOW_ID),
     googlePlacesConfigured: Boolean(process.env.GOOGLE_PLACES_API_KEY || process.env.GOOGLE_MAPS_API_KEY),
     flightAwareConfigured: Boolean(process.env.FLIGHTAWARE_API_KEY || process.env.FLIGHT_TRACKING_API_KEY),
+    duffelConfigured:duffelConfig().configured,
+    duffelSearchEnabled:duffelConfig().searchEnabled,
+    duffelMode:duffelConfig().mode,
+    duffelBookingEnabled:duffelConfig().linksEnabled,
     amadeusFlightsConfigured: Boolean(process.env.AMADEUS_CLIENT_ID && process.env.AMADEUS_CLIENT_SECRET),
     amadeusHotelsConfigured: Boolean(process.env.AMADEUS_CLIENT_ID && process.env.AMADEUS_CLIENT_SECRET),
     openAiConfigured: Boolean(process.env.OPENAI_API_KEY),
@@ -66,7 +71,7 @@ export default function handler(_request, response) {
     walletFunding: walletFundingStatus().available,
     webSearch: true,
     flightTracking: optionalChecks.flightAwareConfigured,
-    hotelAvailability: optionalChecks.amadeusHotelsConfigured,
+    hotelAvailability: optionalChecks.amadeusHotelsConfigured || optionalChecks.duffelSearchEnabled,
     aiResearch: optionalChecks.geminiFreeConfigured || process.env.ALLOW_PAID_AI === 'true' && optionalChecks.openAiConfigured && optionalChecks.openAiModelConfigured
   };
   const unavailableFeatures = Object.entries(requiredFeatures).filter(([, configured]) => !configured).map(([name]) => name);
@@ -99,8 +104,8 @@ export default function handler(_request, response) {
     ...capabilityChecks,
     ...optionalChecks,
     aiMode: process.env.ALLOW_PAID_AI === 'true' ? 'paid_provider' : optionalChecks.geminiFreeConfigured ? 'gemini_public_guides' : 'free_guides',
-    travelBookingConfigured: false,
-    travelBookingMode: "saved_research_and_manual_confirmations",
+    travelBookingConfigured: duffelConfig().mode==='production'&&duffelConfig().linksEnabled,
+    travelBookingMode: duffelConfig().configured?(duffelConfig().mode==='test'?'duffel_test':'duffel_search_and_verified_confirmations'):'saved_research_and_manual_confirmations',
     flightSearchEnvironment: process.env.AMADEUS_API_BASE_URL === "https://api.amadeus.com" ? "production" : "test",
     paidAiEnabled: process.env.ALLOW_PAID_AI === 'true',
     freeGuidedPlanningAvailable: true,

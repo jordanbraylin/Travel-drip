@@ -6,6 +6,7 @@ const root = resolve(import.meta.dirname, "..");
 const output = resolve(root, "public");
 
 const staticFiles = [
+  "duffel-return.js",
   "personal-concierge.js", "personal-concierge.css",
   "ai-trip-proposal.js", "ai-trip-proposal.css",
   "travel-booking-search.js", "travel-booking-search.css", "airports.json",

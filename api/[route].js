@@ -1,3 +1,5 @@
+import duffelBooking from '../server/api/duffel-booking.js';
+import duffelReturn from '../server/api/duffel-return.js';
 import concierge from '../server/api/concierge.js';
 import flightAvailability from '../server/api/flight-availability.js';
 import travelOptions from '../server/api/travel-options.js';
@@ -44,6 +46,8 @@ import { applySecurityHeaders } from "../server/api/_security.js";
 
 const routes = Object.freeze({
   concierge,
+  "duffel-booking":duffelBooking,
+  "duffel-return":duffelReturn,
   "flight-availability":flightAvailability,
   "travel-options":travelOptions,
   "event-studio":eventStudio,

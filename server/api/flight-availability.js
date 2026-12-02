@@ -1,3 +1,4 @@
+import {duffelConfig,searchDuffelFlights} from './_duffel.js';
 import {applySecurityHeaders,getRequestBody,methodNotAllowed,requireAuthenticatedUser} from './_security.js';
 import {takeSearchSlot,takeProviderSlot} from './_search-store.js';
 import {amadeusEnvironment,amadeusToken,amadeusGet,validTravelDate} from './_amadeus.js';
@@ -14,8 +15,9 @@ export function flightOffers(payload,mode){return (payload.data||[]).slice(0,30)
 export default async function handler(req,res){
  applySecurityHeaders(res);if(req.method!=='POST')return methodNotAllowed(res,'POST');const {user}=await requireAuthenticatedUser(req,res);if(!user)return;if(!await takeSearchSlot(req,res,'flight-availability:'+user.id,10))return;
  let query;try{query=flightSearchQuery(getRequestBody(req));}catch(error){return res.status(400).json({error:error.message,code:'invalid_search'});}
+ if(duffelConfig().configured){try{await takeProviderSlot('duffel-flight-search',10);return res.status(200).json(await searchDuffelFlights(query,user.id));}catch(error){return res.status(error.status||502).json({error:error.message,code:error.code||'provider_unavailable',provider:'duffel',bookingAvailable:false});}}
  const id=process.env.AMADEUS_CLIENT_ID,secret=process.env.AMADEUS_CLIENT_SECRET,base=(process.env.AMADEUS_API_BASE_URL||'https://test.api.amadeus.com').replace(/\/$/,'');
- if(!id||!secret)return res.status(503).json({error:'Flight prices are not connected yet. You can search airport names and save existing confirmations. No reservation has been made.',code:'provider_not_configured',provider:'amadeus',bookingAvailable:false});
+ if(!id||!secret)return res.status(503).json({error:'Flight prices are not connected yet. Connect Duffel to enable in-app fare search. Saved travel confirmations remain available.',code:'provider_not_configured',provider:'amadeus',bookingAvailable:false});
  try{const mode=amadeusEnvironment(base);await takeProviderSlot('amadeus-flight-search',12);const signal=AbortSignal.timeout(15000),token=await amadeusToken(base,id,secret,signal),params=new URLSearchParams({originLocationCode:query.origin,destinationLocationCode:query.destination,departureDate:query.departureDate,adults:String(query.adults),travelClass:query.cabin,currencyCode:query.currency,max:'30',nonStop:String(query.nonStop)});if(query.returnDate)params.set('returnDate',query.returnDate);const data=await amadeusGet(base,token,'/v2/shopping/flight-offers?'+params,signal);return res.status(200).json({provider:'amadeus',mode,live:mode==='production',bookingAvailable:false,sourceLabel:mode==='test'?'Amadeus test environment — not bookable live fares':'Amadeus flight offers — recheck before purchase',query,results:flightOffers(data,mode),checkedAt:new Date().toISOString()});}
  catch(error){return res.status(error.name==='TimeoutError'?504:error.providerStatus===429?429:502).json({error:error.name==='TimeoutError'?'Flight search timed out. Please retry.':error.message,code:'provider_unavailable',bookingAvailable:false});}
 }

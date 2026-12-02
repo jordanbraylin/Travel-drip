@@ -1,0 +1,1 @@
+const params=new URLSearchParams(location.search);const data={type:'traveldrip-duffel-return',state:params.get('state'),reference:params.get('reference'),orderId:params.get('order_id')||params.get('booking_id')};if(parent!==window)parent.postMessage(data,location.origin);else location.replace('/itinerary?duffel_return='+encodeURIComponent(JSON.stringify(data)));
