@@ -24,3 +24,6 @@ res=response();await duffelBookingRequest({method:'POST',url:'/api/duffel-bookin
 await reconcileDuffelBooking(db,{...order,metadata:{checkout_reference:ref}},'flight',env);assert.equal(upserts,0,'Simulated bookings must not populate real flight widgets');assert.equal(updates.metadata.status,'test_confirmed');assert.equal(updates.metadata.receipt.providerConfirmed,false);
 await assert.rejects(()=>reconcileDuffelBooking(db,{...order,metadata:{}},'flight',env));await assert.rejects(()=>reconcileDuffelBooking(db,{...order,live_mode:true,metadata:{checkout_reference:ref}},'flight',env));
 console.log('Duffel passed: flight/stay request schemas, provider-mode gates, fee arithmetic, one fee per order, no invented FX, fresh signed user-bound quotes, authenticated trip access, no automatic orders/charges, signed webhook replay/tamper checks, private confirmation mapping, timezone safety and test/live separation.');
+
+assert.equal(validDuffelSignature(payload,`t=${timestamp}, v1=${sig}`,signatureSecret),true,'Accept optional HTTP header whitespace without weakening signature validation');
+assert.equal(validDuffelSignature(payload+'tampered',`t=${timestamp}, v1=${sig}`,signatureSecret),false);
