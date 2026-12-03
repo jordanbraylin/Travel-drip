@@ -59,6 +59,7 @@ export default function handler(_request, response) {
     flightAwareConfigured: Boolean(process.env.FLIGHTAWARE_API_KEY || process.env.FLIGHT_TRACKING_API_KEY),
     duffelConfigured:duffelConfig().configured,
     duffelSearchEnabled:duffelConfig().searchEnabled,
+    duffelHotelsEnabled:duffelConfig().searchEnabled&&duffelConfig().staysEnabled,
     duffelMode:duffelConfig().mode,
     duffelBookingEnabled:duffelConfig().linksEnabled,
     amadeusFlightsConfigured: Boolean(process.env.AMADEUS_CLIENT_ID && process.env.AMADEUS_CLIENT_SECRET),
@@ -71,7 +72,7 @@ export default function handler(_request, response) {
     walletFunding: walletFundingStatus().available,
     webSearch: true,
     flightTracking: optionalChecks.flightAwareConfigured,
-    hotelAvailability: optionalChecks.amadeusHotelsConfigured || optionalChecks.duffelSearchEnabled,
+    hotelAvailability: optionalChecks.amadeusHotelsConfigured || optionalChecks.duffelHotelsEnabled,
     aiResearch: optionalChecks.geminiFreeConfigured || process.env.ALLOW_PAID_AI === 'true' && optionalChecks.openAiConfigured && optionalChecks.openAiModelConfigured
   };
   const unavailableFeatures = Object.entries(requiredFeatures).filter(([, configured]) => !configured).map(([name]) => name);
