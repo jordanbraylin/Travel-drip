@@ -31,3 +31,10 @@ assert.equal(validDuffelSignature(payload+'tampered',`t=${timestamp}, v1=${sig}`
 assert.equal(validDuffelSignature(payload,`t=${timestamp},v2=${sig}`,signatureSecret),true);
 assert.equal(validDuffelSignature(payload+'tampered',`t=${timestamp},v2=${sig}`,signatureSecret),false);
 assert.equal(validDuffelSignature(payload,`t=${timestamp},v3=${sig}`,signatureSecret),false);
+
+const liveBookingSettings={DUFFEL_ACCESS_TOKEN:'duffel_live_fixture',DUFFEL_LINKS_ENABLED:'true',DUFFEL_EMBED_ALLOWED:'true',DUFFEL_WEBHOOK_SECRET:'test-secret',DUFFEL_LIVE_BOOKING_ENABLED:'true'};
+assert.equal(duffelConfig(liveBookingSettings).linksEnabled,false,'Live checkout must also require activated live search');
+assert.equal(duffelConfig({...liveBookingSettings,DUFFEL_LIVE_SEARCH_ENABLED:'true'}).linksEnabled,true);
+const beforeHotelCalls=providerCalls;
+res=response();await duffelBookingRequest({method:'POST',url:'/api/duffel-booking',body:{action:'create_session',kind:'hotel',tripId:trip}},res,db,{id:'user-a'},{env:{...env,DUFFEL_LINKS_ENABLED:'true',DUFFEL_EMBED_ALLOWED:'true',DUFFEL_WEBHOOK_SECRET:'test-secret'},request:async()=>{providerCalls++;}});
+assert.equal(res.code,503);assert.equal(res.body.code,'stays_not_activated');assert.equal(providerCalls,beforeHotelCalls,'Hotel checkout must not contact provider or insert a session before Stays access');
