@@ -27,3 +27,7 @@ console.log('Duffel passed: flight/stay request schemas, provider-mode gates, fe
 
 assert.equal(validDuffelSignature(payload,`t=${timestamp}, v1=${sig}`,signatureSecret),true,'Accept optional HTTP header whitespace without weakening signature validation');
 assert.equal(validDuffelSignature(payload+'tampered',`t=${timestamp}, v1=${sig}`,signatureSecret),false);
+
+assert.equal(validDuffelSignature(payload,`t=${timestamp},v2=${sig}`,signatureSecret),true);
+assert.equal(validDuffelSignature(payload+'tampered',`t=${timestamp},v2=${sig}`,signatureSecret),false);
+assert.equal(validDuffelSignature(payload,`t=${timestamp},v3=${sig}`,signatureSecret),false);
