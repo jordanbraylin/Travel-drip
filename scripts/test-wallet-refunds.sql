@@ -28,6 +28,8 @@ begin
  select available_cents into n from public.trip_virtual_wallets where id=w.id;if n<>w.available_cents then raise exception 'Successful refund deducted twice';end if;
  select pending_refund_cents into n from public.trip_virtual_wallets where id=w.id;if n<>w.pending_refund_cents then raise exception 'Pending hold did not clear';end if;
  if not exists(select 1 from public.trip_wallet_contributions where id=cid and status='refunded' and refundable_cents=0) then raise exception 'Contribution not marked refunded';end if;
+ perform public.complete_trip_wallet_contribution(cid,w.trip_id,1000,'pi_fixture');
+ select available_cents into n from public.trip_virtual_wallets where id=w.id;if n<>w.available_cents then raise exception 'Delayed deposit event recredited refunded money';end if;
  if has_function_privilege('authenticated','public.begin_trip_wallet_refund(uuid,uuid,bigint,text,text)','EXECUTE') then raise exception 'Browser can reserve money directly';end if;
  if has_table_privilege('authenticated','public.trip_wallet_contributions','INSERT') then raise exception 'Browser can fabricate contributions';end if;
 end;$$;

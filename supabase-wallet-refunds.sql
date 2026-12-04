@@ -71,4 +71,97 @@ revoke execute on function public.begin_trip_wallet_refund(uuid,uuid,bigint,text
 revoke execute on function public.finish_trip_wallet_refund(uuid,text,text) from public,anon,authenticated;
 grant execute on function public.begin_trip_wallet_refund(uuid,uuid,bigint,text,text) to service_role;
 grant execute on function public.finish_trip_wallet_refund(uuid,text,text) to service_role;
+-- A delayed duplicate deposit event after a full refund must not credit again.
+create or replace function public.complete_trip_wallet_contribution(
+  p_contribution_id uuid,
+  p_trip_id uuid,
+  p_amount_cents bigint,
+  p_provider_ref text
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  contribution_record public.trip_wallet_contributions%rowtype;
+  wallet_record public.trip_virtual_wallets%rowtype;
+begin
+  select * into contribution_record
+    from public.trip_wallet_contributions
+   where id = p_contribution_id
+   for update;
+
+  if contribution_record.id is null then
+    raise exception 'Wallet contribution was not found';
+  end if;
+  if contribution_record.trip_id <> p_trip_id
+     or contribution_record.amount_cents <> p_amount_cents then
+    raise exception 'Wallet contribution metadata does not match';
+  end if;
+  if contribution_record.status in ('completed', 'refunded') then
+    return;
+  end if;
+  if contribution_record.status not in ('pending', 'processing') then
+    raise exception 'Wallet contribution is not payable';
+  end if;
+
+  select * into wallet_record
+    from public.trip_virtual_wallets
+   where id = contribution_record.trip_wallet_id
+     and trip_id = contribution_record.trip_id
+   for update;
+  if wallet_record.id is null or wallet_record.status <> 'active' then
+    raise exception 'Trip wallet is not active';
+  end if;
+
+  update public.trip_wallet_contributions
+     set status = 'completed',
+         refundable_cents = contribution_record.amount_cents,
+         metadata = coalesce(metadata, '{}'::jsonb) || jsonb_build_object(
+           'provider', 'stripe_checkout',
+           'provider_ref', p_provider_ref,
+           'completed_at', now()
+         )
+   where id = contribution_record.id;
+
+  update public.trip_virtual_wallets
+     set available_cents = available_cents + contribution_record.amount_cents,
+         total_contributions_cents = total_contributions_cents + contribution_record.amount_cents
+   where id = wallet_record.id;
+
+  insert into public.wallet_transactions (
+    trip_id, wallet_id, group_bank_id, user_id, transaction_type,
+    amount_cents, refundable_cents, status, provider, provider_ref,
+    requires_pin, metadata
+  ) values (
+    contribution_record.trip_id, null, wallet_record.group_bank_id,
+    contribution_record.user_id, 'deposit', contribution_record.amount_cents,
+    contribution_record.amount_cents, 'completed', 'stripe_checkout',
+    p_provider_ref, true,
+    jsonb_build_object('contribution_id', contribution_record.id, 'source', 'trip_wallet_add_funds')
+  );
+
+  insert into public.notifications (
+    trip_id, user_id, notification_type, title, body, channels, status, metadata
+  )
+  select
+    contribution_record.trip_id,
+    tm.user_id,
+    'wallet_deposit_confirmed',
+    'Trip wallet deposit confirmed',
+    'A trip wallet deposit was confirmed. Open Travel-Drip to review your contribution and shared wallet.',
+    array['in_app','push']::text[],
+    'queued',
+    jsonb_build_object(
+      'contribution_id', contribution_record.id,
+      'provider_ref', p_provider_ref
+    )
+  from public.trip_members tm
+  where tm.trip_id = contribution_record.trip_id
+    and tm.status = 'active';
+end;
+$$;
+
+
 commit;
