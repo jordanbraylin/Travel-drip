@@ -3626,8 +3626,8 @@ function renderWalletAccess() {
     button.title = access.providerRequired ? "Connect an authorized card issuer before using this control" : "";
   });
   if ($("#requestRefundButton")) {
-    $("#requestRefundButton").disabled = access.providerRequired || refundableCents <= 0;
-    $("#requestRefundButton").title = access.providerRequired
+    $("#requestRefundButton").disabled = access.fundingAvailable === false || refundableCents <= 0;
+    $("#requestRefundButton").title = access.fundingAvailable === false
       ? "Connect the payment provider before requesting a refund"
       : refundableCents <= 0 ? "No provider-confirmed refundable funds are available" : "Request a refund of eligible unused funds";
   }
@@ -3669,6 +3669,7 @@ function syncWalletSummary(wallet) {
 }
 
 let walletAccessRequestId = 0;
+let walletReturnHandled="";
 async function loadWalletAccess() {
   const requestId = ++walletAccessRequestId;
   const userId = state.session?.user?.id;
@@ -3697,7 +3698,17 @@ async function loadWalletAccess() {
     if (!isCurrent()) return;
     if (result.skipped) throw new Error("Wallet permissions require a deployed authenticated session.");
     state.walletAccess = { ...result, status: "ready" };
-    syncWalletSummary(result.wallet);
+    const returned=new URL(location.href),checkoutId=returned.searchParams.get('session_id');
+    if(returned.searchParams.get('wallet')==='success'&&checkoutId&&walletReturnHandled!==checkoutId){
+      walletReturnHandled=checkoutId;
+      try{const confirmation=await apiRequest('/api/wallet',{method:'POST',body:JSON.stringify({action:'confirm_contribution',sessionId:checkoutId})});
+        if(!isCurrent())return;$("#walletMessage").textContent=confirmation.message;
+        if(confirmation.confirmed){const fresh=await apiRequest(`/api/wallet?tripId=${encodeURIComponent(result.tripId)}`);if(!isCurrent())return;state.walletAccess={...fresh,status:'ready'};}state.walletAccess.paymentNotice=confirmation.message;
+      }catch(error){if(isCurrent())$("#walletMessage").textContent=error.message;}
+      returned.searchParams.delete('wallet');returned.searchParams.delete('session_id');history.replaceState(null,'',returned.pathname+returned.search+returned.hash);
+    }
+
+    syncWalletSummary(state.walletAccess.wallet);
     if (result.tripId) {
       state.activeTripId = result.tripId;
       state.ownershipTransfer.tripId = result.tripId;
@@ -3715,6 +3726,7 @@ async function loadWalletAccess() {
     };
   }
   renderWalletAccess();
+  if(state.walletAccess.paymentNotice)$("#walletMessage").textContent=state.walletAccess.paymentNotice;
   if (state.activeTripId && $("#ownershipTransferPanel")) loadOwnershipMembers();
 }
 
@@ -8249,8 +8261,9 @@ function wireLocalInteractions() {
     }
 
     state.pendingWalletPayment = amount;
-    state.pendingSecureAction = { type: "add_funds", amount };
-    $("#pinSummary").textContent = `Enter your 4-digit Wallet PIN to add $${amount.toLocaleString()} to ${walletDisplayName()}.`;
+    state.pendingSecureAction = { type: "add_funds", amount, idempotencyKey: `wallet-${state.walletAccess.tripId}-${crypto.randomUUID()}` };
+    $("#walletRefundFields").hidden=true;$("#walletVerifyError").textContent='';
+    $("#pinSummary").textContent = `Enter your account password to continue to Stripe and add $${amount.toLocaleString()} to ${walletDisplayName()}.`;
     $("#walletPin").value = "";
     $("#pinDialog").showModal();
     $("#walletPin").focus();
@@ -8291,44 +8304,55 @@ function wireLocalInteractions() {
 
   $("#pinForm")?.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const pin = $("#walletPin").value.trim();
+    const pin = $("#walletPin").value;
 
-    if (!/^[0-9]{4}$/.test(pin)) {
-      $("#walletMessage").textContent = "Payment blocked: enter a valid 4-digit wallet PIN.";
+    if (!pin) {
+      $("#walletMessage").textContent = "Enter your account password to verify this action.";
       $("#walletPin").focus();
       return;
     }
 
     const amount = state.pendingWalletPayment;
     const action = state.pendingSecureAction;
+    const submitButton=event.target.querySelector('button[type="submit"]');
+    if(submitButton.disabled)return;submitButton.disabled=true;
+    const release=()=>{submitButton.disabled=false;};
 
     if (action?.type === "add_funds" && amount) {
       try {
-        const idempotencyKey = `wallet-${state.walletAccess.tripId}-${state.session.user.id}-${Date.now()}`;
+        const idempotencyKey = action.idempotencyKey;
         const result = await apiRequest("/api/wallet", {
           method: "POST",
           body: JSON.stringify({
             action: "create_contribution_checkout",
             tripId: state.walletAccess.tripId,
             amountCents: Math.round(amount * 100),
+            password: pin,
             idempotencyKey
           })
         });
         if (result.skipped || !result.checkoutUrl) throw new Error("Secure hosted checkout is not available in this preview.");
         $("#walletMessage").textContent = "Secure checkout is ready. Complete payment in the hosted provider window; the wallet updates after webhook confirmation.";
-        window.location.assign(result.checkoutUrl);
+        const checkoutUrl=new URL(result.checkoutUrl);if(checkoutUrl.protocol!=='https:'||checkoutUrl.hostname!=='checkout.stripe.com')throw new Error('Payment address could not be verified.');
+        $("#walletPin").value='';window.location.assign(checkoutUrl.href);
         return;
       } catch (error) {
         $("#walletMessage").textContent = error.message || "Secure checkout could not be started. No balance was changed.";
-        state.pendingWalletPayment = null;
-        state.pendingSecureAction = null;
-        $("#pinDialog").close();
+        $("#walletVerifyError").textContent=error.message || 'Payment verification failed. Retry this same payment attempt.';
+        $("#walletPin").value='';release();
         return;
       }
     }
 
+    if (action?.type === "retry_refund") {
+      try{const result=await apiRequest('/api/wallet',{method:'POST',body:JSON.stringify({action:'retry_refund',refundId:action.refundId,password:pin})});$("#refundMessage").textContent=result.message;await loadWalletAccess();}catch(error){$("#walletVerifyError").textContent=error.message;$("#walletPin").value='';release();return;}
+    }
     if (action?.type === "refund") {
-      $("#refundMessage").textContent = "Refund processing is unavailable until the PCI-compliant payment provider and webhook are configured. No funds changed.";
+      try {
+        const contributionId=$("#walletRefundContribution").value,amountCents=Math.round(Number($("#walletRefundAmount").value)*100);
+        const result=await apiRequest('/api/wallet',{method:'POST',body:JSON.stringify({action:'request_refund',tripId:state.walletAccess.tripId,contributionId,amountCents,idempotencyKey:action.idempotencyKey,password:pin})});
+        $("#refundMessage").textContent=result.message;await loadWalletAccess();
+      }catch(error){$("#walletVerifyError").textContent=error.message;$("#walletPin").value='';release();return;}
     }
 
     if (action?.type === "leave_trip") {
@@ -8352,6 +8376,7 @@ function wireLocalInteractions() {
       $("#cardMessage").textContent = "Spending controls were not saved because no authorized card issuer is connected.";
     }
 
+    release();$("#walletPin").value="";
     state.pendingWalletPayment = null;
     state.pendingSecureAction = null;
     $("#pinDialog").close();
@@ -8360,12 +8385,12 @@ function wireLocalInteractions() {
   $("#cancelPinButton")?.addEventListener("click", () => {
     state.pendingWalletPayment = null;
     state.pendingSecureAction = null;
-    $("#pinDialog").close();
-    $("#walletMessage").textContent = "Payment canceled before PIN confirmation.";
+    $("#walletPin").value="";$("#pinDialog").close();
+    $("#walletMessage").textContent = "Payment canceled before verification.";
   });
 
   $("#requestRefundButton")?.addEventListener("click", () => {
-    if (state.walletAccess.providerRequired) {
+    if (state.walletAccess.fundingAvailable === false) {
       $("#refundMessage").textContent = "Refunds require a connected PCI-compliant payment provider and confirmed refundable funds. No request was created.";
       return;
     }
@@ -8375,8 +8400,13 @@ function wireLocalInteractions() {
       return;
     }
     state.pendingWalletPayment = null;
-    state.pendingSecureAction = { type: "refund", refundableCents };
-    $("#pinSummary").textContent = `Enter your 4-digit Wallet PIN to request a refund review for ${formatWalletMoney(refundableCents, state.walletAccess.wallet?.currency)}.`;
+    state.pendingSecureAction = { type: "refund", refundableCents, idempotencyKey:'refund-'+crypto.randomUUID() };
+    const own=(state.walletAccess.contributions||[]).filter(c=>c.userId===state.session.user.id&&c.status==='completed'&&c.refundableCents>0);
+    if(!own.length){$("#refundMessage").textContent='You have no eligible unused contributions to refund.';return;}
+    const select=$("#walletRefundContribution");select.replaceChildren();for(const c of own){const option=document.createElement('option');option.value=c.id;option.textContent=formatWalletMoney(c.refundableCents,c.currency)+' available · '+new Date(c.createdAt).toLocaleDateString();select.append(option);}
+    const updateRefundAmount=()=>{$("#walletRefundAmount").value=(own.find(c=>c.id===select.value).refundableCents/100).toFixed(2);};select.onchange=updateRefundAmount;updateRefundAmount();
+    $("#walletRefundFields").hidden=false;$("#walletVerifyError").textContent='';
+    $("#pinSummary").textContent = `Enter your account password to refund an eligible amount up to ${formatWalletMoney(refundableCents, state.walletAccess.wallet?.currency)}.`;
     $("#walletPin").value = "";
     $("#pinDialog").showModal();
     $("#walletPin").focus();

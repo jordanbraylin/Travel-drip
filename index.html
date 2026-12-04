@@ -703,13 +703,13 @@
           <div class="rule-list">
             <div><strong>Available funds refund</strong><span>Money not applied to deposits, reservations, flights, hotels, activities, or group purchases remains refundable.</span></div>
             <div><strong>User leaves trip</strong><span>Unused funds are calculated automatically. Committed non-refundable booking funds stay tied to the booking.</span></div>
-            <div><strong>Admin removes user</strong><span>Unused/unallocated funds are reviewed, refunded immediately, and logged for both the removed user and admins.</span></div>
+            <div><strong>Admin removes user</strong><span>Refunds of unused funds require verified eligibility and provider confirmation; bank processing times can vary.</span></div>
           </div>
           <div class="button-row">
             <button class="primary-button" type="button" id="requestRefundButton">Request refund</button>
             <button class="ghost-button" type="button" id="leaveTripButton">Leave trip review</button>
           </div>
-          <p class="small" id="refundMessage">Refund actions require Wallet PIN confirmation.</p>
+          <p class="small" id="refundMessage">Refunds require account password verification and return to the original payment method.</p>
         </section>
       </section>
 
@@ -4619,10 +4619,10 @@
     <form method="dialog" class="pin-card" id="pinForm">
       <p class="eyebrow">Secure confirmation</p>
       <h2 id="pinTitle">Confirm wallet payment</h2>
-      <p id="pinSummary">Enter your 4-digit trip wallet PIN to add funds.</p>
-      <label for="walletPin">Wallet PIN</label>
-      <input id="walletPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="one-time-code" placeholder="4-digit PIN" required>
-      <p class="small">Wallet PIN verification and card authorization are completed by the secure server and configured payment provider. Travel-Drip never stores raw card data.</p>
+      <p id="walletVerifyError" role="alert"></p><div id="walletRefundFields" hidden><label for="walletRefundContribution">Your contribution</label><select id="walletRefundContribution"></select><label for="walletRefundAmount">Refund amount</label><input id="walletRefundAmount" type="number" min="0.01" step="0.01"></div><p id="pinSummary">Enter your account password to verify this payment.</p>
+      <label for="walletPin">Account password</label>
+      <input id="walletPin" type="password" maxlength="1024" autocomplete="current-password" placeholder="Your account password" required>
+      <p class="small">Your account password is verified securely before adding funds or requesting a refund. Payment details are collected by Stripe. Travel-Drip never stores raw card data.</p>
       <div class="dialog-actions">
         <button class="ghost-button" value="cancel" type="button" id="cancelPinButton">Cancel</button>
         <button class="primary-button" value="confirm" type="submit">Confirm payment</button>
@@ -4722,9 +4722,9 @@
   <script defer src="auth-workflows.js?v=4"></script>
   <script defer src="trip-experiences.js?v=6"></script>
   <script defer src="adventure-social.js?v=7"></script>
-  <script defer src="wallet-studio.js?v=7"></script>
+  <script defer src="wallet-studio.js?v=8"></script>
   <script defer src="personal-concierge.js?v=3"></script>
   <script defer src="ai-trip-proposal.js?v=5"></script>
-  <script defer src="app.js?v=136"></script>
+  <script defer src="app.js?v=137"></script>
 </body>
 </html>

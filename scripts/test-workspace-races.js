@@ -8,7 +8,7 @@ const freshAccount = () => ({loading:false,trips:[],counts:{},records:{}});
 const state = {session:{user:{id:'one'},access_token:'fixture'},accountData:freshAccount(),activeTripId:'trip-one',chatData:{selectedRoomId:''},profileMetadata:{}};
 let pending = deferred(), rendered = 0;
 const noop = () => {};
-const context = vm.createContext({state,isFilePreview:false,$:()=>null,loadIncomingTripInvitations:noop,
+const context = vm.createContext({URL,location:{href:'https://travel-drip.com/wallet'},state,isFilePreview:false,$:()=>null,loadIncomingTripInvitations:noop,
   apiRequest:()=>pending.promise,sessionStorage:{setItem:noop,removeItem:noop},loadAccountModuleData:async()=>({moduleData:{},counts:{},records:{},moduleErrors:{}}),
   syncSavedTravelRecords:noop,renderActiveTripAccountData:noop,renderLiveAccountDashboard:noop,loadTripChatData:async()=>{},loadSavedReceiptTotals:async()=>{},loadWalletAccess:async()=>{},
   transportRecords:[],travelSmartSearchRecords:[],renderAccountState:()=>{rendered++;},renderProfileSummary:noop,

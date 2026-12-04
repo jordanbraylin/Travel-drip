@@ -204,11 +204,15 @@ function showWalletRefundDetails() {
   const access = state.walletAccess;
   const own = walletPersonalSnapshot(access, state.session?.user?.id, state.accountData.activeTrip?.id);
   const lines = [own ? `Your recorded refundable funds: ${formatWalletMoney(own.refundableCents, own.currency)}.` : "Select a trip with permission to view your refundable funds."];
-  lines.push(access.providerRequired || access.fundingAvailable === false
+  lines.push(access.fundingAvailable === false
     ? "Refund processing is unavailable while payment-provider setup is incomplete. No refund request has been created."
     : "Refund eligibility depends on confirmed payments and booking commitments. No money is moved by viewing this summary.");
+  for(const refund of access.refunds||[])lines.push(`${formatWalletMoney(refund.amount_cents,refund.currency)} refund · ${refund.status} · ${new Date(refund.created_at).toLocaleDateString()}`);
   lines.push("Each traveler’s funds remain tied to their own contributions. The bill splitter does not create deposits or refunds.");
-  joyDialog("Refunds & unused funds", lines);
+  const pending=(access.refunds||[]).find(r=>['submitting','pending','requires_action'].includes(r.status));
+  joyDialog("Refunds & unused funds", lines,pending?{label:'Check pending refund',run:()=>{
+    state.pendingWalletPayment=null;state.pendingSecureAction={type:'retry_refund',refundId:pending.id};document.querySelector('#walletRefundFields').hidden=true;document.querySelector('#walletVerifyError').textContent='';document.querySelector('#pinSummary').textContent='Enter your account password to check and retry this same refund safely.';document.querySelector('#walletPin').value='';document.querySelector('#pinDialog').showModal();
+  }}:undefined);
 }
 
 function openWalletPaymentSettings(focus = 'funds') {

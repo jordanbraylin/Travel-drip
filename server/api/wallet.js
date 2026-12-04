@@ -1,3 +1,5 @@
+import {verifyWalletPassword,confirmWalletCheckout,requestWalletRefund,refreshWalletRefunds} from './_wallet-payments.js';
+import {takeSearchSlot} from './_search-store.js';
 import {stripeSecret,verifyStripeAccount} from './_stripe-config.js';
 import {
   applySecurityHeaders,
@@ -80,7 +82,7 @@ async function getTripContext(supabase, user, tripId = "") {
 
   const { data: wallet, error: walletError } = await supabase
     .from("trip_virtual_wallets")
-    .select("id, trip_id, wallet_identifier, currency, available_cents, total_contributions_cents, status, provider, provider_wallet_ref, settings")
+    .select("id, trip_id, wallet_identifier, currency, available_cents, total_contributions_cents, pending_refund_cents, status, provider, provider_wallet_ref, settings")
     .eq("trip_id", selected.trip.id)
     .maybeSingle();
   if (walletError) throw new Error(walletError.message);
@@ -145,7 +147,9 @@ async function getTripContext(supabase, user, tripId = "") {
     recentNotifications = notificationRows || [];
   }
 
-  return { ...selected, wallet, card, contributions, recentNotifications };
+  const {data:refunds,error:refundError}=wallet?await supabase.from('trip_wallet_refunds').select('id,contribution_id,amount_cents,currency,status,created_at').eq('trip_id',selected.trip.id).eq('user_id',user.id).order('created_at',{ascending:false}).limit(30):{data:[]};
+  if(refundError)throw new Error('Refund history is temporarily unavailable.');
+  return { ...selected, wallet, card, contributions, recentNotifications,refunds:refunds||[] };
 }
 
 function accessPayload(context) {
@@ -173,6 +177,7 @@ function accessPayload(context) {
     contributionCount: visibleContributions.length,
     contributions: visibleContributions,
     recentNotifications: context.recentNotifications || [],
+    refunds: context.refunds || [],
     inAppNotificationsEnabled: true,
     pushNotificationsConfigured: Boolean(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY),
     wallet: canViewFinancialDetails && context.wallet ? {
@@ -182,6 +187,7 @@ function accessPayload(context) {
       currency: context.wallet.currency,
       status: context.wallet.status,
       availableCents: context.wallet.available_cents,
+      pendingRefundCents:context.wallet.pending_refund_cents,
       totalContributionsCents: context.wallet.total_contributions_cents
     } : null,
     card: canViewFinancialDetails && context.card ? {
@@ -194,10 +200,10 @@ function accessPayload(context) {
   };
 }
 
-async function stripeCheckout(request, contribution, context, amountCents, currency) {
-  const stripeSecret = stripeSecret();
+export async function stripeCheckout(request, contribution, context, amountCents, currency) {
+  const secret = stripeSecret();
   const appUrl = configuredAppUrl(request);
-  if (!walletFundingStatus().available || !stripeSecret || !appUrl) {
+  if (!walletFundingStatus().available || !secret || !appUrl) {
     const error = new Error(walletFundingStatus().message || "Secure payment configuration is incomplete.");
     error.code = "payment_provider_required";
     throw error;
@@ -206,6 +212,7 @@ async function stripeCheckout(request, contribution, context, amountCents, curre
   const form = new URLSearchParams();
   const displayName = walletDisplayName(context);
   form.set("mode", "payment");
+  form.set("payment_method_types[0]", "card");
   form.set("line_items[0][price_data][currency]", currency.toLowerCase());
   form.set("line_items[0][price_data][product_data][name]", `Travel-Drip contribution • ${displayName}`);
   form.set("line_items[0][price_data][product_data][description]", `Contribution to ${displayName} for ${context.trip.title || context.trip.destination || "the selected trip"}`);
@@ -223,7 +230,7 @@ async function stripeCheckout(request, contribution, context, amountCents, curre
   const response = await fetch("https://api.stripe.com/v1/checkout/sessions", {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${stripeSecret}`,
+      Authorization: `Bearer ${secret}`,
       "Content-Type": "application/x-www-form-urlencoded",
       "Idempotency-Key": `traveldrip-wallet-${contribution.id}`
     },
@@ -329,7 +336,7 @@ async function createContributionCheckout(request, response, supabase, user, bod
     });
     response.status(201).json({ ...accessPayload(context), contribution: { ...contribution, status: "processing" }, checkoutUrl: checkout.url });
   } catch (error) {
-    await supabase.from("trip_wallet_contributions").update({ status: "failed", metadata: { source: "trip_wallet_add_funds", error: error.message } }).eq("id", contribution.id);
+    // Keep the same pending contribution on ambiguous provider/network errors; retry its stable Stripe key.
     response.status(error.code === "payment_provider_required" ? 503 : 502).json({ error: error.message, code: error.code || "stripe_checkout_failed" });
   }
 }
@@ -476,6 +483,7 @@ export default async function handler(request, response) {
   try {
     if (request.method === "GET") {
       const context = await getTripContext(supabase, user, requestUrl(request).searchParams.get("tripId") || "");
+      if(context?.refunds?.some(r=>['pending','requires_action'].includes(r.status))){await refreshWalletRefunds(supabase,user,context.trip.id);const refreshed=await getTripContext(supabase,user,context.trip.id);if(refreshed)Object.assign(context,refreshed);}
       if (!context) {
         response.status(404).json({ error: "No active trip membership was found." });
         return;
@@ -488,6 +496,14 @@ export default async function handler(request, response) {
 
     const body = getRequestBody(request);
     const action = sanitizeText(body.action, "", 60);
+    if (['create_contribution_checkout','request_refund','retry_refund'].includes(action)) {
+      if(!await takeSearchSlot(request,response,'wallet-password:'+user.id,5,300))return;
+      const password=body.password;delete body.password;
+      if(!await verifyWalletPassword(user,password)){response.status(403).json({error:'Password verification failed. Enter your account password to continue.',code:'wallet_verification_failed'});return;}
+    }
+    if(action==='confirm_contribution') {if(!await takeSearchSlot(request,response,'wallet-confirm:'+user.id,20,60))return;const result=await confirmWalletCheckout(supabase,user,body.sessionId);response.status(200).json(result);return;}
+    if(action==='retry_refund'){const {data:refund,error}=await supabase.from('trip_wallet_refunds').select('id,trip_id,contribution_id,amount_cents,idempotency_key').eq('id',body.refundId).eq('user_id',user.id).maybeSingle();if(error||!refund){response.status(404).json({error:'Refund request not found.'});return;}const result=await requestWalletRefund(supabase,user,{tripId:refund.trip_id,contributionId:refund.contribution_id,amountCents:refund.amount_cents,idempotencyKey:refund.idempotency_key});response.status(200).json({...result,message:'Refund status: '+result.status});return;}
+    if(action==='request_refund') {const result=await requestWalletRefund(supabase,user,body);response.status(200).json({...result,message:result.status==='succeeded'?'Refund confirmed by Stripe. Your bank may take time to post it.':'Refund is '+result.status+'. Reserved funds cannot be spent while confirmation is pending.'});return;}
     if (action === "create_contribution_checkout") {
       await createContributionCheckout(request, response, supabase, user, body);
       return;
@@ -502,6 +518,6 @@ export default async function handler(request, response) {
     }
     response.status(400).json({ error: "Unsupported wallet action" });
   } catch (error) {
-    response.status(500).json({ error: error.message || "Wallet request failed" });
+    response.status(503).json({ error: "Wallet operation could not complete. Review your activity and retry the same request; no unconfirmed funds have been added." });
   }
 }

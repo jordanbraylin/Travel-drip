@@ -1,3 +1,4 @@
+import {stripeWalletRequest,reconcileWalletRefund} from '../server/api/_wallet-payments.js';
 import {settleStripeCheckout} from '../server/api/_stripe-settlement.js';
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { applySecurityHeaders, createSupabaseAdminClient } from "../server/api/_security.js";
@@ -24,7 +25,7 @@ async function rawBody(request) {
 
 function validStripeSignature(payload, header, secret) {
   const parts = String(header || "").split(",").reduce((result, item) => {
-    const [key, value] = item.split("=", 2);
+    const [key, value] = item.trim().split("=", 2);
     if (key && value) result[key] = result[key] ? [].concat(result[key], value) : value;
     return result;
   }, {});
@@ -68,6 +69,11 @@ export default async function handler(request, response) {
     return;
   }
 
+  if(['refund.created','refund.updated','refund.failed'].includes(event.type)) {
+    const object=event.data?.object||{};if(!object.metadata?.wallet_refund_id){response.status(200).json({received:true,ignored:true});return;}
+    const {client:db}=createSupabaseAdminClient();if(!db){response.status(503).json({error:'Refund storage unavailable.'});return;}
+    try{if(!/^re_[A-Za-z0-9]+$/.test(object.id||''))throw new Error();const refund=await stripeWalletRequest('/refunds/'+object.id);await reconcileWalletRefund(db,refund);response.status(200).json({received:true});}catch{response.status(503).json({error:'Refund reconciliation pending. Stripe should retry.'});}return;
+  }
   if (!["checkout.session.completed", "checkout.session.async_payment_succeeded"].includes(event.type)) {
     response.status(200).json({ received: true, ignored: true });
     return;
