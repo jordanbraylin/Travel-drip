@@ -68,7 +68,9 @@ for (const file of staticFiles) {
     // Root-relative deployment assets also work when a nested route is refreshed.
     const html = await readFile(resolve(root, file), "utf8");
     // Internal readiness/QA panels (marked data-dev-panel) are for local previews only.
-    const publicHtml = html.replace(/<section\b[^>]*\bdata-dev-panel\b[^>]*>[\s\S]*?<\/section>\s*/g, "");
+    const publicHtml = html.replace(/<section\b[^>]*\bdata-dev-panel\b[^>]*>[\s\S]*?<\/section>\s*/g, "")
+      // Internal notes in HTML comments (for example legal review reminders) must not ship to visitors.
+      .replace(/<!--(?!\[if)[\s\S]*?-->/g, "");
     await writeFile(resolve(output, file), publicHtml.replace("<head>", '<head>\n  <base href="/">'));
   } else {
     await cp(resolve(root, file), resolve(output, file));
