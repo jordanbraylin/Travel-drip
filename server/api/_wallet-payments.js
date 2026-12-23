@@ -14,7 +14,16 @@ export async function stripeWalletRequest(path,{method='GET',data,idempotencyKey
 export async function confirmWalletCheckout(db,user,sessionId,{request=stripeWalletRequest,env=process.env}={}){
  if(!/^cs_[A-Za-z0-9_]+$/.test(sessionId||''))throw new Error('Invalid checkout reference.');
  const session=await request('/checkout/sessions/'+sessionId);if(session.metadata?.user_id!==user.id)throw new Error('This payment does not belong to your account.');
- if(session.payment_status!=='paid')return {confirmed:false,message:'Payment is not confirmed yet. No balance has been added.'};
+ if(session.payment_status!=='paid'){
+  if(session.status==='expired'){
+   const mode=stripeEnvironment(stripeSecret(env));if(mode==='unknown'||session.livemode!==(mode==='live')||mode==='test'&&(env.VERCEL_ENV==='production'||env.STRIPE_ALLOW_TEST_SETTLEMENT!=='true'))throw new Error('Checkout environment mismatch.');
+   const {data:row,error}=await db.from('trip_wallet_contributions').select('id,user_id,trip_id,trip_wallet_id,amount_cents,currency,status,metadata').eq('id',session.metadata?.contribution_id).eq('user_id',user.id).maybeSingle();
+   if(error||!row||row.trip_id!==session.metadata?.trip_id||row.trip_wallet_id!==session.metadata?.trip_wallet_id||row.metadata?.checkoutSessionId!==session.id||row.amount_cents!==session.amount_total||row.currency?.toLowerCase()!==session.currency)throw new Error('Expired checkout does not match this contribution.');
+   const {error:saveError}=await db.from('trip_wallet_contributions').update({status:'cancelled',metadata:{...row.metadata,checkoutExpiredAt:new Date().toISOString()}}).eq('id',row.id).eq('user_id',user.id).in('status',['pending','processing']);if(saveError)throw new Error('Expired checkout status could not be updated.');
+   return {confirmed:false,expired:true,message:'This checkout expired without a confirmed payment. Start a new Add funds request.'};
+  }
+  return {confirmed:false,message:'Payment is not confirmed yet. No balance has been added.'};
+ }
  const result=await settleStripeCheckout(db,session,session.livemode,stripeSecret(env));if(result.status!==200)throw new Error(result.error);return {confirmed:true,message:'Payment confirmed and recorded in your trip wallet.'};
 }
 export async function reconcileWalletRefund(db,refund,{env=process.env}={}){
@@ -46,4 +55,10 @@ export async function refreshWalletRefunds(db,user,tripId,{request=stripeWalletR
  const {data:rows,error}=await db.from('trip_wallet_refunds').select('provider_ref').eq('user_id',user.id).eq('trip_id',tripId).in('status',['pending','requires_action']).not('provider_ref','is',null).limit(5);
  if(error)throw new Error('Refund status could not be checked.');
  for(const row of rows||[]){try{const refund=await request('/refunds/'+row.provider_ref);await reconcileWalletRefund(db,refund,{env});}catch{/* Keep existing holds when the provider cannot confirm a change. */}}
+}
+
+export async function refreshWalletCheckouts(db,user,tripId,dependencies={}){
+ const {data:rows,error}=await db.from('trip_wallet_contributions').select('metadata').eq('user_id',user.id).eq('trip_id',tripId).in('status',['pending','processing']).order('created_at',{ascending:false}).limit(5);
+ if(error)throw new Error('Pending payment status could not be checked.');
+ for(const row of rows||[]){const id=row.metadata?.checkoutSessionId;if(id)try{await confirmWalletCheckout(db,user,id,dependencies);}catch{/* Preserve pending status when provider verification is unavailable. */}}
 }

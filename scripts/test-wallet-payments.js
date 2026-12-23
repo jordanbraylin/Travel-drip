@@ -35,3 +35,8 @@ let starts=0;const postContext=vm.createContext({applySecurityHeaders:()=>{},req
 const walletSource=readFileSync(new URL('../server/api/wallet.js',import.meta.url),'utf8');vm.runInContext(walletSource.slice(walletSource.indexOf('export default async function handler')).replace('export default ',''),postContext);
 for(const password of [undefined,'wrong','correct']){postContext.req={method:'POST',body:{action:'create_contribution_checkout',password}};postContext.res={status(n){this.code=n;return this;},json(v){this.body=v;}};await vm.runInContext('handler(req,res)',postContext);if(password!=='correct')assert.equal(postContext.res.code,403);}
 assert.equal(starts,1,'Only a verified password can reach contribution checkout through the API handler');
+
+let cancelled=false;
+const expiredDb={from(){const q={select(){return q;},eq(){return q;},maybeSingle:async()=>({data:{...contribution,status:'processing'}}),update(v){assert.equal(v.status,'cancelled');cancelled=true;return q;},in(_key,states){assert.deepEqual(states,['pending','processing']);return Promise.resolve({error:null});}};return q;}};
+result=await confirmWalletCheckout(expiredDb,user,'cs_fixture',{env,request:async()=>({...paid,id:'cs_fixture',status:'expired',payment_status:'unpaid'})});assert.equal(result.expired,true);assert.equal(cancelled,true);
+cancelled=false;await assert.rejects(confirmWalletCheckout(expiredDb,user,'cs_other',{env,request:async()=>({...paid,id:'cs_other',status:'expired',payment_status:'unpaid'})}));assert.equal(cancelled,false,'Do not cancel a contribution bound to another checkout');

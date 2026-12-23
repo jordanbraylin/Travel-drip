@@ -1,4 +1,4 @@
-import {verifyWalletPassword,confirmWalletCheckout,requestWalletRefund,refreshWalletRefunds} from './_wallet-payments.js';
+import {verifyWalletPassword,confirmWalletCheckout,requestWalletRefund,refreshWalletRefunds,refreshWalletCheckouts} from './_wallet-payments.js';
 import {takeSearchSlot} from './_search-store.js';
 import {stripeSecret,verifyStripeAccount} from './_stripe-config.js';
 import {
@@ -483,6 +483,7 @@ export default async function handler(request, response) {
   try {
     if (request.method === "GET") {
       const context = await getTripContext(supabase, user, requestUrl(request).searchParams.get("tripId") || "");
+      if(context?.contributions?.some(c=>c.userId===user.id&&['pending','processing'].includes(c.status))){await refreshWalletCheckouts(supabase,user,context.trip.id);const refreshed=await getTripContext(supabase,user,context.trip.id);if(refreshed)Object.assign(context,refreshed);}
       if(context?.refunds?.some(r=>['pending','requires_action'].includes(r.status))){await refreshWalletRefunds(supabase,user,context.trip.id);const refreshed=await getTripContext(supabase,user,context.trip.id);if(refreshed)Object.assign(context,refreshed);}
       if (!context) {
         response.status(404).json({ error: "No active trip membership was found." });
